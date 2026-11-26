@@ -76,9 +76,17 @@ def extract_json(text: str) -> dict:
     raise ValueError("답변에서 JSON을 찾지 못했습니다.")
 
 
-def build_user_message(today: date, recent: list[dict], exclude: list[str]) -> str:
-    lines = [f"오늘은 {today.isoformat()}({WEEKDAYS[today.weekday()]})입니다. 직직직 블로그 글 1편을 위한 조사를 시작하세요.",
-             "", "최근 8주 동안 이미 다룬 주제입니다. 겹치는 주제는 고르지 마세요:"]
+def build_user_message(today: date, recent: list[dict], exclude: list[str], written_on: date | None = None) -> str:
+    if written_on and written_on != today:
+        lines = [f"이 글은 {today.isoformat()}({WEEKDAYS[today.weekday()]}) 아침에 예약 발행됩니다. "
+                 f"실제로 조사하는 날은 {written_on.isoformat()}({WEEKDAYS[written_on.weekday()]})입니다. "
+                 "발행일에도 유효한 내용만 고르고, 발행일 전에 끝나는 기한은 다루지 마세요. 직직직 블로그 글 1편을 위한 조사를 시작하세요."]
+    else:
+        lines = [f"오늘은 {today.isoformat()}({WEEKDAYS[today.weekday()]})입니다. 직직직 블로그 글 1편을 위한 조사를 시작하세요."]
+    if today.weekday() in config.WEBTOON_DAYS:
+        lines += ["", "이번 글은 웹툰(직직툰) 형식으로 씁니다. format은 webtoon으로 하고, 현장 용어·안전 수칙·서류 절차처럼 "
+                      "이야기로 풀기 좋은 주제를 고르세요. 시의성 있는 제도 소식이 아니어도 됩니다."]
+    lines += ["", "최근 8주 동안 이미 다룬 주제와 같은 주에 예약된 글입니다. 겹치는 주제는 고르지 마세요:"]
     lines += [f"- {r['date']} | {r['title']} | {r['topic']}" for r in recent] or ["- 없음"]
     if exclude:
         lines += ["", "이번에 특히 제외할 주제입니다(방금 고른 주제가 지난 글과 겹쳤습니다):"]

@@ -2,8 +2,9 @@ name: 직직직 블로그 글 만들기
 
 on:
   schedule:
-    # 한국시간 월·수·금 오전 6시 17분. GitHub 일정은 UTC 기준이라 일·화·목 21시 17분으로 적는다.
-    - cron: "17 21 * * 0,2,4"
+    # 한국시간 매주 일요일 오전 9시 7분에 다음 주 월·수·금 글 3편을 한 번에 만든다(네이버 예약 발행용).
+    # GitHub 일정은 UTC 기준이라 일요일 0시 7분으로 적는다.
+    - cron: "7 0 * * 0"
   workflow_dispatch:
 
 permissions:
@@ -16,7 +17,7 @@ concurrency:
 jobs:
   make-post:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
 
@@ -38,7 +39,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           JJJ_MODEL: ${{ vars.JJJ_MODEL }}
-        run: python -m jjj_blog
+        run: python -m jjj_blog --week
 
       - name: 날짜별 결과 저장
         if: always()
@@ -49,7 +50,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "저장할 변경이 없습니다."
           else
-            git commit -m "블로그 글 생성 $(TZ=Asia/Seoul date +%F)"
+            git commit -m "주간 블로그 글 생성 $(TZ=Asia/Seoul date +%F)"
             git pull --rebase --quiet
             git push
           fi

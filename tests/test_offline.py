@@ -153,6 +153,32 @@ def test_sample_run_end_to_end():
         config.SAMPLE_OUTPUT_DIR = saved
 
 
+def test_webtoon_sample_and_rerender():
+    import tempfile
+    saved = config.SAMPLE_OUTPUT_DIR
+    config.SAMPLE_OUTPUT_DIR = Path(tempfile.mkdtemp(prefix="jjj_webtoon_"))
+    try:
+        assert main.main(["--sample", "--sample-webtoon", "--date", "2026-12-02"]) == 0
+        d = config.SAMPLE_OUTPUT_DIR / "2026-12-02"
+        cards_made = sorted(d.glob("card_*.jpg"))
+        assert len(cards_made) == 7, cards_made  # title panel + 6 panels
+        html_text = (d / "post.html").read_text(encoding="utf-8")
+        assert html_text.count("data:image/jpeg;base64,") == 7 and "제목 복사" in html_text
+        assert "<table" in html_text and "다음 편 예고" in html_text
+        assert main.main(["--rerender", str(d)]) == 0
+        assert len(sorted(d.glob("card_*.jpg"))) == 7
+    finally:
+        config.SAMPLE_OUTPUT_DIR = saved
+
+
+def test_week_dates_and_message():
+    thu = date(2026, 11, 26)
+    assert main.week_dates(thu) == [date(2026, 11, 30), date(2026, 12, 2), date(2026, 12, 4)]
+    assert main.week_dates(date(2026, 11, 30))[0] == date(2026, 12, 7)
+    msg = research.build_user_message(date(2026, 12, 4), [], [], written_on=thu)
+    assert "예약 발행" in msg and "2026-11-26" in msg
+
+
 if __name__ == "__main__":
     tests = [(k, v) for k, v in list(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0

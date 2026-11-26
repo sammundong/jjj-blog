@@ -9,7 +9,18 @@ OUTPUT_DIR = ROOT / "output"
 SAMPLE_OUTPUT_DIR = ROOT / "output_sample"
 PROMPT_PATH = ROOT / "prompts" / "system.md"
 SAMPLE_JSON = ROOT / "samples" / "sample_post.json"
+SAMPLE_WEBTOON_JSON = ROOT / "samples" / "sample_webtoon.json"
 FONTS_DIR = ROOT / "fonts"
+
+# Mascot images for webtoon panels. Put transparent PNGs here (see assets/mascot/README.md).
+MASCOT_DIR = ROOT / "assets" / "mascot"
+MASCOT_NAME = "직직이"
+FORMATS = ["newsletter", "webtoon"]
+
+# Weekly batch: posts are made for these weekdays (0=Mon) of the coming week, to be reserved on Naver.
+WEEK_DAYS = [0, 2, 4]
+WEBTOON_DAYS = [2]  # weekdays whose post is a webtoon (직직툰)
+PUBLISH_TIME = "07:00"
 
 TIMEZONE = "Asia/Seoul"
 
@@ -35,6 +46,7 @@ PRIMARY_DOMAINS = [
     "comwel.or.kr",      # 근로복지공단
     "work24.go.kr",      # 고용24
     "data.go.kr",        # 공공데이터포털
+    "korean.go.kr",      # 국립국어원(현장 용어 순화어)
 ]
 
 # Search is open (news and competitor newsletters are used for topic discovery only).

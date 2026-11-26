@@ -7,7 +7,8 @@ from urllib.parse import urlparse
 from . import config
 
 # Fields that are our own prose. Source titles and URLs are not scanned for banned words.
-PROSE_KEYS = ("title", "hook", "what", "when_who", "key_line", "todo", "faq", "closing", "hashtags", "card")
+PROSE_KEYS = ("title", "hook", "what", "when_who", "key_line", "todo", "faq", "closing", "hashtags", "card",
+              "comic", "summary_table", "safety", "next_teaser", "comment_question")
 
 
 def iter_strings(obj):
