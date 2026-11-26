@@ -80,8 +80,11 @@ def normalize(raw: dict) -> dict:
             continue
         lines = [{"who": str(x.get("who") or config.MASCOT_NAME), "text": nl(x.get("text"))}
                  for x in (p.get("lines") or []) if isinstance(x, dict) and x.get("text")]
+        board = p.get("board") if isinstance(p.get("board"), dict) and p["board"].get("title") else None
         panels.append({"narration": nl(p.get("narration")), "mood": str(p.get("mood") or "기본"),
-                       "lines": lines, "cast": [str(x) for x in (p.get("cast") or [])]})
+                       "lines": lines, "cast": [str(x) for x in (p.get("cast") or [])],
+                       "shot": str(p.get("shot") or ""), "bg": str(p.get("bg") or ""),
+                       "board": {"title": nl(board.get("title")), "text": nl(board.get("text"))} if board else None})
     d["comic"] = {"title": nl(cm.get("title") or c["title"]), "subtitle": nl(cm.get("subtitle")), "panels": panels}
     if d["format"] == "webtoon" and len(panels) < 3:
         d["format"] = "newsletter"

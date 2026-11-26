@@ -1,7 +1,7 @@
-"""JJJ card design system. Every card is drawn by these functions so the look never drifts.
+"""JJJ card design system, built around the mascot (gray cat in a blue hard hat).
 
-Canvas 1080x1350 JPEG. Warm white background, navy text, safety-yellow accent, rounded corners.
-Letter spacing (tr) and line height (1.26x) are fixed in code. Titles shrink to fit the width.
+Canvas 1080x1350 JPEG. Mascot blue, navy text, yellow highlight, thick black 'sticker' outlines
+like the mascot drawing. Pretendard font (fonts/ folder). Words are never split across lines.
 """
 from __future__ import annotations
 
@@ -10,63 +10,48 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from . import config
+from . import mascot as cast
 
 W, H = 1080, 1350
-M = 70            # outer margin
-INX = M + 64      # inner left edge of text
-BG = (255, 251, 242)
-NAVY = (31, 41, 51)
-YEL = (255, 196, 0)
-YTINT = (255, 243, 205)
-GRAY = (130, 130, 130)
+M = 64            # outer margin
+BLUE = (57, 113, 255)
+BLUE_DARK = (34, 78, 200)
+BLUE_TINT = (236, 242, 255)
+NAVY = (23, 33, 58)
+INK = (17, 17, 17)
+YEL = (255, 212, 59)
 WHITE = (255, 255, 255)
-LINE = (238, 232, 220)
-SKIN = (247, 216, 182)
-VEST = (255, 168, 38)
-BODY = (55, 55, 55)
-CAPTION = (165, 120, 0)
-DOT_OFF = (226, 221, 211)
-STRIKE = (175, 175, 175)
+BG = (247, 248, 252)
+GRAY = (128, 134, 150)
+STRIKE = (170, 176, 190)
+OUTLINE = 6
 
-TITLE_TRACK = -1.5
-BODY_TRACK = -0.5
-TITLE_LINE = 1.26
-BODY_LINE = 1.32
-
-# Worker mascot position (used on the title card and the source card).
-MASCOT_S = 58
-MASCOT_CX = W - M - 200
-MASCOT_CY = H - M - 430
-MASCOT_LEFT = int(MASCOT_CX - 1.45 * MASCOT_S)
+TITLE_TRACK = -2.0
+BODY_TRACK = -0.6
 
 
 # ---------------------------------------------------------------- fonts
 _REPO_FILES = {
-    "bold": ["NotoSansKR-Bold.ttf"],
-    "medium": ["NotoSansKR-Medium.ttf", "NotoSansKR-Regular.ttf"],
-    "regular": ["NotoSansKR-Regular.ttf"],
+    "extrabold": ["Pretendard-ExtraBold.otf", "NotoSansKR-Bold.ttf"],
+    "bold": ["Pretendard-Bold.otf", "NotoSansKR-Bold.ttf"],
+    "semibold": ["Pretendard-SemiBold.otf", "NotoSansKR-Medium.ttf"],
+    "medium": ["Pretendard-Medium.otf", "NotoSansKR-Medium.ttf", "NotoSansKR-Regular.ttf"],
+    "regular": ["Pretendard-Regular.otf", "NotoSansKR-Regular.ttf"],
 }
-_SYSTEM_FILES = {
-    "bold": [
-        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", "KR"),
-        ("/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc", "KR"),
-        ("C:/Windows/Fonts/malgunbd.ttf", None),
-        ("/System/Library/Fonts/AppleSDGothicNeo.ttc", "Bold"),
-    ],
-    "medium": [
-        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc", "KR"),
-        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "KR"),
-        ("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", "KR"),
-        ("C:/Windows/Fonts/malgun.ttf", None),
-        ("/System/Library/Fonts/AppleSDGothicNeo.ttc", "Medium"),
-    ],
-    "regular": [
-        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "KR"),
-        ("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", "KR"),
-        ("C:/Windows/Fonts/malgun.ttf", None),
-        ("/System/Library/Fonts/AppleSDGothicNeo.ttc", "Regular"),
-    ],
-}
+_BOLD_SYS = [
+    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", "KR"),
+    ("/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc", "KR"),
+    ("C:/Windows/Fonts/malgunbd.ttf", None),
+    ("/System/Library/Fonts/AppleSDGothicNeo.ttc", "Bold"),
+]
+_REG_SYS = [
+    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "KR"),
+    ("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", "KR"),
+    ("C:/Windows/Fonts/malgun.ttf", None),
+    ("/System/Library/Fonts/AppleSDGothicNeo.ttc", "Regular"),
+]
+_SYSTEM_FILES = {"extrabold": _BOLD_SYS, "bold": _BOLD_SYS, "semibold": _BOLD_SYS,
+                 "medium": _REG_SYS, "regular": _REG_SYS}
 
 
 def _collection_index(path: str, want: str | None) -> int:
@@ -86,8 +71,10 @@ def _collection_index(path: str, want: str | None) -> int:
 class Fonts:
     """Finds Korean fonts once: repo fonts/ folder first, then system fonts."""
 
+    WEIGHTS = ("extrabold", "bold", "semibold", "medium", "regular")
+
     def __init__(self) -> None:
-        self.spec = {w: self._find(w) for w in ("bold", "medium", "regular")}
+        self.spec = {w: self._find(w) for w in self.WEIGHTS}
         self._cache: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
 
     @staticmethod
@@ -100,9 +87,7 @@ class Fonts:
             if Path(path).exists():
                 idx = _collection_index(path, want) if path.lower().endswith(".ttc") else 0
                 return path, idx
-        raise RuntimeError(
-            "한글 글꼴을 찾지 못했습니다. fonts 폴더에 NotoSansKR-Bold/Medium/Regular.ttf를 넣어 주세요."
-        )
+        raise RuntimeError("한글 글꼴을 찾지 못했습니다. fonts 폴더에 Pretendard 글꼴을 넣어 주세요.")
 
     def get(self, weight: str, size: int) -> ImageFont.FreeTypeFont:
         key = (weight, size)
@@ -112,7 +97,7 @@ class Fonts:
         return self._cache[key]
 
     def describe(self) -> str:
-        return ", ".join(f"{w}={Path(p).name}#{i}" for w, (p, i) in self.spec.items())
+        return ", ".join(f"{w}={Path(p).name}" for w, (p, i) in self.spec.items() if w in ("extrabold", "bold", "regular"))
 
 
 # ---------------------------------------------------------------- text helpers
@@ -129,31 +114,49 @@ def dtext(d: ImageDraw.ImageDraw, x: float, y: float, text: str, font, fill, tr:
     return x
 
 
+def _char_wrap(d, text: str, font, maxw: float, tr: float) -> list[str]:
+    lines, cur = [], ""
+    for ch in text:
+        if tlen(d, cur + ch, font, tr) <= maxw:
+            cur += ch
+        else:
+            lines.append(cur)
+            cur = ch
+    return lines + [cur]
+
+
 def wrap(d: ImageDraw.ImageDraw, text: str, font, maxw: float, tr: float) -> list[str]:
-    lines: list[str] = []
+    """Wrap at spaces so Korean words stay whole; split letters only for a word wider than the line."""
+    out: list[str] = []
     for raw in text.split("\n"):
         cur = ""
-        for ch in raw:
-            if tlen(d, cur + ch, font, tr) <= maxw:
-                cur += ch
+        for w in raw.split(" "):
+            cand = (cur + " " + w).strip()
+            if tlen(d, cand, font, tr) <= maxw:
+                cur = cand
+                continue
+            if cur:
+                out.append(cur)
+            if tlen(d, w, font, tr) <= maxw:
+                cur = w
             else:
-                # avoid starting a line with a space
-                lines.append(cur.rstrip())
-                cur = ch.lstrip()
-        lines.append(cur)
-    return [ln for ln in lines if ln != ""] or [""]
+                parts = _char_wrap(d, w, font, maxw, tr)
+                out += parts[:-1]
+                cur = parts[-1]
+        out.append(cur)
+    return [x for x in out if x] or [""]
 
 
-def fit_title(d, F: Fonts, title: str, maxw: float, maxlines: int, tr: float):
-    size = 92
-    while size >= 54:
-        f = F.get("bold", size)
+def fit_title(d, F: Fonts, title: str, maxw: float, maxlines: int, tr: float, start: int = 100, minimum: int = 60):
+    size = start
+    while size >= minimum:
+        f = F.get("extrabold", size)
         lines = wrap(d, title, f, maxw, tr)
-        if len(lines) <= maxlines and all(tlen(d, ln, f, tr) <= maxw for ln in lines):
+        if len(lines) <= maxlines:
             return f, lines, size
         size -= 4
-    f = F.get("bold", 54)
-    return f, wrap(d, title, f, maxw, tr)[:maxlines], 54
+    f = F.get("extrabold", minimum)
+    return f, wrap(d, title, f, maxw, tr)[:maxlines], minimum
 
 
 def fit_line(d, F: Fonts, weight: str, text: str, start: int, minimum: int, maxw: float, tr: float = 0.0):
@@ -171,134 +174,183 @@ def fit_line(d, F: Fonts, weight: str, text: str, start: int, minimum: int, maxw
 
 
 # ---------------------------------------------------------------- drawings
-def hardhat(d, cx: float, cy: float, s: float, color=YEL, edge=NAVY) -> None:
-    w = max(3, int(s * 0.12))
-    d.pieslice([cx - s, cy - s * 0.75, cx + s, cy + s * 1.05], 180, 360, fill=color, outline=edge, width=w)
-    d.rounded_rectangle([cx - s * 1.3, cy + s * 0.2, cx + s * 1.3, cy + s * 0.52], radius=s * 0.16, fill=color, outline=edge, width=w)
-    d.line([cx, cy - s * 0.75, cx, cy + s * 0.25], fill=edge, width=w)
+def hardhat(d, cx: float, cy: float, s: float, color=BLUE, edge=INK) -> None:
+    w = max(3, int(s * 0.14))
+    d.pieslice([cx - s, cy - s * 0.8, cx + s, cy + s * 1.0], 180, 360, fill=color, outline=edge, width=w)
+    d.rounded_rectangle([cx - s * 1.25, cy + s * 0.1, cx + s * 1.25, cy + s * 0.42], radius=s * 0.14, fill=color, outline=edge, width=w)
+    d.line([cx - s * 0.22, cy - s * 0.78, cx - s * 0.22, cy + s * 0.1], fill=edge, width=w)
+    d.line([cx + s * 0.22, cy - s * 0.78, cx + s * 0.22, cy + s * 0.1], fill=edge, width=w)
 
 
-def worker(d, cx: float, cy: float, s: float) -> None:
-    """The single JJJ worker character. Always drawn the same way."""
-    lw = max(2, int(0.11 * s))
-    d.rounded_rectangle([cx - 1.45 * s, cy + 0.15 * s, cx + 1.45 * s, cy + 2.35 * s], radius=0.55 * s, fill=NAVY)
-    d.polygon([(cx - 1.15 * s, cy + 0.25 * s), (cx - 0.28 * s, cy + 0.25 * s), (cx - 0.5 * s, cy + 2.15 * s), (cx - 1.15 * s, cy + 2.15 * s)], fill=VEST)
-    d.polygon([(cx + 1.15 * s, cy + 0.25 * s), (cx + 0.28 * s, cy + 0.25 * s), (cx + 0.5 * s, cy + 2.15 * s), (cx + 1.15 * s, cy + 2.15 * s)], fill=VEST)
-    d.line([(cx - 0.95 * s, cy + 1.25 * s), (cx - 0.55 * s, cy + 1.25 * s)], fill=WHITE, width=lw)
-    d.line([(cx + 0.95 * s, cy + 1.25 * s), (cx + 0.55 * s, cy + 1.25 * s)], fill=WHITE, width=lw)
-    d.ellipse([cx + 1.15 * s, cy + 0.85 * s, cx + 1.95 * s, cy + 1.6 * s], fill=SKIN, outline=NAVY, width=lw)
-    d.rounded_rectangle([cx + 1.42 * s, cy + 0.45 * s, cx + 1.72 * s, cy + 0.95 * s], radius=0.14 * s, fill=SKIN, outline=NAVY, width=lw)
-    d.ellipse([cx - 0.9 * s, cy - 1.15 * s, cx + 0.9 * s, cy + 0.62 * s], fill=SKIN, outline=NAVY, width=lw)
-    hardhat(d, cx, cy - 0.88 * s, 0.95 * s)
-    d.ellipse([cx - 0.46 * s, cy - 0.2 * s, cx - 0.24 * s, cy + 0.02 * s], fill=NAVY)
-    d.ellipse([cx + 0.24 * s, cy - 0.2 * s, cx + 0.46 * s, cy + 0.02 * s], fill=NAVY)
-    d.arc([cx - 0.33 * s, cy - 0.12 * s, cx + 0.33 * s, cy + 0.35 * s], 20, 160, fill=NAVY, width=lw)
+def logo(d, F: Fonts, x: int, y: int, on_blue: bool) -> None:
+    hardhat(d, x + 30, y + 30, 28, color=(WHITE if on_blue else BLUE))
+    dtext(d, x + 76, y - 6, "직직직", F.get("extrabold", 50), WHITE if on_blue else NAVY, tr=-1)
 
 
-def _frame(d, F: Fonts, cat: str, caption: str, page: int, total: int) -> None:
-    """Panel, header (hard hat + wordmark + category pill), caption strip, page dots, slogan."""
-    d.rounded_rectangle([M, M, W - M, H - M], radius=54, fill=WHITE, outline=LINE, width=3)
-    hy = M + 112
-    hardhat(d, INX + 30, hy, 38)
-    dtext(d, INX + 90, hy - 42, "직직직", F.get("bold", 62), NAVY, tr=-1)
+def pill(d, F: Fonts, right: int, y: int, text: str, fill, color, outline=None) -> None:
+    f, t = fit_line(d, F, "bold", text, 32, 24, 380)
+    w = d.textlength(t, font=f)
+    d.rounded_rectangle([right - w - 56, y, right, y + 64], radius=32, fill=fill, outline=outline, width=4 if outline else 0)
+    d.text((right - w - 28, y + 32), t, font=f, fill=color, anchor="lm")
 
-    right = W - M - 64
-    cf, cat_txt = fit_line(d, F, "bold", cat, 34, 26, 360)
-    cw = d.textlength(cat_txt, font=cf)
-    d.rounded_rectangle([right - cw - 56, hy - 36, right, hy + 36], radius=36, fill=YEL)
-    d.text((right - cw - 28, hy - cf.size * 0.8), cat_txt, font=cf, fill=NAVY)
 
-    cy = H - M - 236
-    d.rounded_rectangle([INX - 18, cy, right, cy + 100], radius=30, fill=YTINT)
-    capf, cap_txt = fit_line(d, F, "medium", caption, 42, 32, (right - 20) - (INX + 20), BODY_TRACK)
-    dtext(d, INX + 20, cy + 50 - capf.size * 0.52, cap_txt, capf, CAPTION, tr=BODY_TRACK)
+def paste_mascot(img: Image.Image, pose: str, height: int, right: int, bottom: int) -> int:
+    """Paste the mascot so its bottom-right corner sits at (right, bottom). Returns its left edge."""
+    m = cast.get(config.MASCOT_NAME, pose, height)
+    if m is None:
+        return right
+    img.paste(m, (right - m.width, bottom - m.height), m)
+    return right - m.width
 
-    fy = H - M - 98
-    dx = INX
+
+def _dots(d, F: Fonts, page: int, total: int, x: int, y: int, on_blue: bool) -> None:
     for i in range(total):
-        d.ellipse([dx, fy + 8, dx + 22, fy + 30], fill=(YEL if i == page - 1 else DOT_OFF))
-        dx += 34
-    slf = F.get("regular", 30)
-    sw = tlen(d, config.SLOGAN, slf, -0.3)
-    dtext(d, right - sw, fy, config.SLOGAN, slf, GRAY, tr=-0.3)
+        on = i == page - 1
+        col = (WHITE if on else (120, 155, 255)) if on_blue else (BLUE if on else (205, 212, 228))
+        w = 44 if on else 16
+        d.rounded_rectangle([x, y, x + w, y + 16], radius=8, fill=col)
+        x += w + 10
 
 
-def _new():
-    img = Image.new("RGB", (W, H), BG)
+def _new(color=BG):
+    img = Image.new("RGB", (W, H), color)
     return img, ImageDraw.Draw(img)
 
 
-def _title_block(d, F: Fonts, title: str, highlight_last: bool, maxlines: int = 3) -> int:
-    maxw = W - 2 * M - 128
-    tf, lines, tsz = fit_title(d, F, title, maxw, maxlines, TITLE_TRACK)
-    lh = int(tsz * TITLE_LINE)
-    ty = M + 250
+# ---------------------------------------------------------------- cards
+def _cover(F: Fonts, cat: str, title: str, caption: str, page: int, total: int, path: Path) -> Path:
+    img, d = _new(BLUE)
+    for k in range(6):  # soft rings behind the mascot
+        r = 760 - k * 110
+        d.ellipse([W - r // 2 - 40, H - r // 2 - 120, W + r // 2 - 40, H + r // 2 - 120], outline=(74, 127, 255), width=3)
+    logo(d, F, M, M + 6, on_blue=True)
+    pill(d, F, W - M, M + 4, cat, WHITE, BLUE_DARK)
+
+    maxw = W - 2 * M - 20
+    f, lines, size = fit_title(d, F, title, maxw, 3, TITLE_TRACK, start=112, minimum=72)
+    y = M + 210
     for i, ln in enumerate(lines):
-        if highlight_last and i == len(lines) - 1 and len(lines) > 1:
-            lw = tlen(d, ln, tf, TITLE_TRACK)
-            d.rounded_rectangle([INX - 10, ty + tsz * 0.12, INX + lw + 18, ty + tsz * 1.06], radius=18, fill=YEL)
-        dtext(d, INX, ty, ln, tf, NAVY, tr=TITLE_TRACK)
-        ty += lh
-    return ty
+        last = i == len(lines) - 1 and len(lines) > 1
+        if last:
+            lw = tlen(d, ln, f, TITLE_TRACK)
+            d.rounded_rectangle([M - 14, y + size * 0.1, M + lw + 18, y + size * 1.14], radius=14, fill=YEL, outline=INK, width=OUTLINE)
+        dtext(d, M, y, ln, f, NAVY if last else WHITE, tr=TITLE_TRACK)
+        y += int(size * 1.3)
+
+    paste_mascot(img, "기본", 600, W - 30, H - 30)
+    if caption:
+        cf, ct = fit_line(d, F, "bold", caption, 40, 30, 520, BODY_TRACK)
+        cw = tlen(d, ct, cf, BODY_TRACK)
+        d.rounded_rectangle([M, H - M - 190, M + cw + 56, H - M - 110], radius=40, fill=WHITE, outline=INK, width=OUTLINE - 1)
+        dtext(d, M + 28, H - M - 150 - cf.size * 0.6, ct, cf, NAVY, tr=BODY_TRACK)
+    _dots(d, F, page, total, M, H - M - 40, on_blue=True)
+    img.save(path, "JPEG", quality=92)
+    return path
+
+
+def _content_frame(d, F: Fonts, cat: str) -> None:
+    d.rectangle([0, 0, W, 170], fill=BLUE)
+    logo(d, F, M, 58, on_blue=True)
+    pill(d, F, W - M, 54, cat, WHITE, BLUE_DARK)
+
+
+def _content_title(d, F: Fonts, title: str, y: int, maxw: int) -> int:
+    f, lines, size = fit_title(d, F, title, maxw, 2, TITLE_TRACK, start=84, minimum=58)
+    for ln in lines:
+        lw = tlen(d, ln, f, TITLE_TRACK)
+        d.rectangle([M - 4, y + size * 0.72, M + lw + 6, y + size * 1.06], fill=YEL)
+        dtext(d, M, y, ln, f, NAVY, tr=TITLE_TRACK)
+        y += int(size * 1.28)
+    return y
+
+
+def _fill_mascot(img, y_end: int) -> None:
+    """Mascot in the free space at the bottom right, never over the content above it."""
+    if not cast.available():
+        return
+    bottom = H - M - 96
+    h = min(400, bottom - (y_end + 16))
+    if h >= 180:
+        paste_mascot(img, "휴대폰", h, W - 30, bottom)
+
+
+def _caption(d, F: Fonts, caption: str, page: int, total: int) -> None:
+    y = H - M - 70
+    _dots(d, F, page, total, M, y + 26, on_blue=False)
+    if caption:
+        cf, ct = fit_line(d, F, "semibold", caption, 34, 26, 560, BODY_TRACK)
+        cw = tlen(d, ct, cf, BODY_TRACK)
+        d.rounded_rectangle([W - M - cw - 52, y, W - M, y + 68], radius=34, fill=NAVY)
+        dtext(d, W - M - cw - 26, y + 34 - cf.size * 0.62, ct, cf, WHITE, tr=BODY_TRACK)
 
 
 def card(F: Fonts, cat: str, title: str, subs: list[str], caption: str, page: int, total: int,
          path: Path, highlight_last: bool = False, mascot: bool = False) -> Path:
+    if page == 1:
+        return _cover(F, cat, title, caption, page, total, path)
     img, d = _new()
-    _frame(d, F, cat, caption, page, total)
-    ty = _title_block(d, F, title, highlight_last) + 28
+    _content_frame(d, F, cat)
+    y = _content_title(d, F, title, 240, W - 2 * M) + 34
 
-    maxw = W - 2 * M - 128 - 40
-    if mascot:
-        maxw = min(maxw, MASCOT_LEFT - (INX + 42) - 24)
-    sf = F.get("medium", 47)
-    slh = int(47 * BODY_LINE)
-    for s in subs:
-        if not s:
-            continue
-        d.ellipse([INX, ty + 16, INX + 20, ty + 36], fill=YEL)
-        for sl in wrap(d, s, sf, maxw, BODY_TRACK):
-            dtext(d, INX + 42, ty, sl, sf, BODY, tr=BODY_TRACK)
-            ty += slh
-        ty += 16
-    if mascot:
-        worker(d, MASCOT_CX, MASCOT_CY, MASCOT_S)
+    box_right = W - M
+    tf = F.get("bold", 50)
+    lh = 66
+    for i, s in enumerate([x for x in subs if x], 1):
+        maxw = (box_right - M) - 170
+        lines = wrap(d, s, tf, maxw, BODY_TRACK)[:3]
+        bh = max(136, 56 + lh * len(lines))
+        d.rounded_rectangle([M, y, box_right, y + bh], radius=30, fill=WHITE, outline=INK, width=OUTLINE - 1)
+        cx, cy = M + 66, y + bh / 2
+        d.ellipse([cx - 34, cy - 34, cx + 34, cy + 34], fill=BLUE, outline=INK, width=4)
+        d.text((cx, cy), str(i), font=F.get("extrabold", 40), fill=WHITE, anchor="mm")
+        ty = y + (bh - lh * len(lines)) / 2 + 2
+        for ln in lines:
+            dtext(d, M + 128, ty, ln, tf, NAVY, tr=BODY_TRACK)
+            ty += lh
+        y += bh + 24
+    _fill_mascot(img, y)
+    _caption(d, F, caption, page, total)
     img.save(path, "JPEG", quality=92)
     return path
 
 
 def number_card(F: Fonts, cat: str, label: str, before: str, after: str, caption: str,
                 page: int, total: int, path: Path) -> Path:
-    """Before -> after number card in the same design (for '30일 -> 14일' style news)."""
+    """Before -> after number card ('30일 -> 14일' style news)."""
     img, d = _new()
-    _frame(d, F, cat, caption, page, total)
-    ty = _title_block(d, F, label, highlight_last=False, maxlines=2) + 36
-    maxw = W - 2 * M - 128
+    _content_frame(d, F, cat)
+    y = _content_title(d, F, label, 240, W - 2 * M) + 50
+    maxw = W - 2 * M - 60
 
-    bf, btxt = fit_line(d, F, "bold", before, 100, 60, maxw, -1)
+    d.rounded_rectangle([M, y, W - M, y + 600], radius=40, fill=WHITE, outline=INK, width=OUTLINE)
+    d.text((M + 48, y + 40), "이전", font=F.get("bold", 34), fill=GRAY)
+    bf, btxt = fit_line(d, F, "extrabold", before, 96, 56, maxw - 60, -1)
     bw = tlen(d, btxt, bf, -1)
-    dtext(d, INX, ty, btxt, bf, STRIKE, tr=-1)
-    sy = ty + int(bf.size * 0.7)
-    d.line([INX - 6, sy, INX + bw + 6, sy], fill=STRIKE, width=max(6, bf.size // 14))
-    ty += int(bf.size * 1.35)
+    dtext(d, M + 48, y + 90, btxt, bf, STRIKE, tr=-1)
+    sy = y + 90 + int(bf.size * 0.62)
+    d.line([M + 40, sy, M + 56 + bw, sy], fill=STRIKE, width=max(6, bf.size // 12))
 
-    ax = INX + 40
-    d.polygon([(ax - 32, ty), (ax + 32, ty), (ax, ty + 42)], fill=YEL)
-    ty += 72
-
-    af, atxt = fit_line(d, F, "bold", after, 170, 90, maxw - 30, -2)
+    ay = y + 120 + int(bf.size * 1.2)
+    d.polygon([(M + 70, ay), (M + 130, ay), (M + 100, ay + 40)], fill=BLUE)
+    d.text((M + 48, ay + 64), "이후", font=F.get("bold", 34), fill=BLUE)
+    af, atxt = fit_line(d, F, "extrabold", after, 150, 80, maxw - 60, -2)
     aw = tlen(d, atxt, af, -2)
-    d.rounded_rectangle([INX - 12, ty + af.size * 0.18, INX + aw + 20, ty + af.size * 1.08], radius=24, fill=YEL)
-    dtext(d, INX, ty, atxt, af, NAVY, tr=-2)
+    ty = ay + 110
+    d.rounded_rectangle([M + 36, ty + af.size * 0.16, M + 64 + aw, ty + af.size * 1.12], radius=20, fill=YEL)
+    dtext(d, M + 48, ty, atxt, af, NAVY, tr=-2)
+    _fill_mascot(img, y + 600)
+    _caption(d, F, caption, page, total)
     img.save(path, "JPEG", quality=92)
     return path
 
 
 def build_strip(paths: list[Path], out: Path) -> Path:
-    """Stack all cards vertically into one image, for a single upload."""
+    """Stack all images vertically into one, for a single upload."""
     imgs = [Image.open(p) for p in paths]
-    strip = Image.new("RGB", (W, H * len(imgs)), BG)
-    for k, im in enumerate(imgs):
-        strip.paste(im, (0, k * H))
-    strip.save(out, "JPEG", quality=90)
+    strip = Image.new("RGB", (max(im.width for im in imgs), sum(im.height for im in imgs)), WHITE)
+    y = 0
+    for im in imgs:
+        strip.paste(im, (0, y))
+        y += im.height
+    strip.save(out, "JPEG", quality=88)
     return out

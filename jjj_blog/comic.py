@@ -1,226 +1,328 @@
-"""Webtoon panels ('직직툰'). Same colors and fonts as the cards.
+"""Webtoon panels ('직직툰'), drawn in the mascot's style: flat colors and thick black outlines.
 
-Each panel is 1080x1080. The mascot comes from assets/mascot/*.png when present
-(default.png, surprised.png, explain.png, thumbsup.png); otherwise a drawn worker stands in.
-Other cast members (반장, 신입) are always drawn in code so they look the same every time.
+Panel fields (from the JSON):
+  narration  caption box text
+  lines      [{"who", "text"}], at most 2 speech bubbles
+  cast       extra characters to show
+  mood       기본 | 놀람 | 궁금 | 설명 | 엄지 | 난처 | 휴대폰  (effect drawn on the first speaker)
+  shot       two | close | solo | board   (chosen automatically when missing)
+  bg         현장 | 사무실 | 강조 | 단색
+  board      {"title", "text"} for an explanation board panel
 """
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from . import cards, config
-from .cards import BG, NAVY, YEL, YTINT, WHITE, LINE, SKIN, CAPTION, Fonts, dtext, tlen, wrap
+from . import config
+from . import mascot as cast_img
+from .cards import (BLUE, BLUE_DARK, BLUE_TINT, INK, NAVY, OUTLINE, WHITE, YEL, Fonts, dtext,
+                    fit_line, fit_title, hardhat, tlen, wrap)
 
-PW, PH = 1080, 1080
-PAD = 40
-SKY = (236, 244, 250)
-GROUND = (232, 224, 210)
-SCAFF = (205, 212, 220)
-MOOD_FILES = {"기본": "default", "놀람": "surprised", "설명": "explain", "엄지": "thumbsup"}
-CAST_COLORS = {  # hat, vest
-    "반장": ((225, 75, 60), (255, 168, 38)),
-    "신입": ((250, 250, 250), (90, 180, 120)),
-    "경리": ((120, 170, 230), (120, 170, 230)),
-}
-FEET_Y = PH - PAD - 70
-SLOT_X = {"left": 290, "right": PW - 290, "center": PW // 2}
+PW = 1080
+GUT = 36                      # white gutter around each panel
+SKY = (214, 231, 255)
+BUILD = (196, 206, 224)
+BUILD_WIN = (226, 233, 245)
+GROUND = (236, 228, 214)
+WALL = (250, 244, 232)
+FLOOR = (226, 212, 192)
+BUBBLE_FONT = 48
+BUBBLE_LH = 64
 
 
-def wordwrap(d, text: str, font, maxw: float, tr: float) -> list[str]:
-    """Wrap at spaces so Korean words are not split; fall back to letters for a too-long word."""
-    out: list[str] = []
-    for raw in text.split("\n"):
-        cur = ""
-        for w in raw.split(" "):
-            cand = (cur + " " + w).strip()
-            if tlen(d, cand, font, tr) <= maxw:
-                cur = cand
-                continue
-            if cur:
-                out.append(cur)
-            if tlen(d, w, font, tr) <= maxw:
-                cur = w
-            else:
-                parts = wrap(d, w, font, maxw, tr)
-                out += parts[:-1]
-                cur = parts[-1]
-        out.append(cur)
-    return [x for x in out if x] or [""]
+# ---------------------------------------------------------------- backgrounds
+def _bg(d, box, kind: str) -> None:
+    x0, y0, x1, y1 = box
+    if kind == "강조":
+        d.rectangle(box, fill=BLUE)
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2 - 80
+        for k in range(36):
+            a1, a2 = k * 10, k * 10 + 4
+            r = 1400
+            p1 = (cx + r * math.cos(math.radians(a1)), cy + r * math.sin(math.radians(a1)))
+            p2 = (cx + r * math.cos(math.radians(a2)), cy + r * math.sin(math.radians(a2)))
+            d.polygon([(cx, cy), p1, p2], fill=(88, 138, 255))
+        return
+    if kind == "단색":
+        d.rectangle(box, fill=BLUE_TINT)
+        for yy in range(y0 + 30, y1, 54):
+            for xx in range(x0 + 30, x1, 54):
+                d.ellipse([xx - 4, yy - 4, xx + 4, yy + 4], fill=(214, 225, 252))
+        return
+    if kind == "사무실":
+        d.rectangle(box, fill=WALL)
+        d.rounded_rectangle([x1 - 380, y0 + 90, x1 - 90, y0 + 380], radius=12, fill=SKY, outline=INK, width=5)
+        d.line([x1 - 235, y0 + 90, x1 - 235, y0 + 380], fill=INK, width=5)
+        d.rectangle([x0, y1 - 200, x1, y1], fill=FLOOR)
+        d.line([x0, y1 - 200, x1, y1 - 200], fill=INK, width=5)
+        return
+    # 현장 (default): sky, building under construction, crane, ground
+    d.rectangle(box, fill=SKY)
+    gy = y1 - 190
+    for bx, bw, bh in ((x0 + 40, 260, 520), (x1 - 330, 300, 620)):
+        d.rectangle([bx, gy - bh, bx + bw, gy], fill=BUILD)
+        for wy in range(gy - bh + 40, gy - 40, 90):
+            for wx in range(bx + 30, bx + bw - 40, 80):
+                d.rectangle([wx, wy, wx + 44, wy + 50], fill=BUILD_WIN)
+    cx = x0 + 420
+    d.line([cx, gy, cx, y0 + 110], fill=(160, 172, 196), width=14)
+    d.line([cx - 120, y0 + 120, cx + 330, y0 + 120], fill=(160, 172, 196), width=12)
+    d.line([cx + 280, y0 + 120, cx + 280, y0 + 300], fill=(160, 172, 196), width=4)
+    d.rectangle([x0, gy, x1, y1], fill=GROUND)
+    d.line([x0, gy, x1, gy], fill=INK, width=5)
+
+
+# ---------------------------------------------------------------- effects
+def _star(d, cx, cy, r, fill=YEL) -> None:
+    pts = []
+    for k in range(8):
+        rr = r if k % 2 == 0 else r * 0.38
+        a = math.radians(k * 45 - 90)
+        pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
+    d.polygon(pts, fill=fill, outline=INK, width=4)
+
+
+def _effect(d, F: Fonts, mood: str, head: tuple[int, int], w: int) -> None:
+    hx, hy = head
+    if mood == "놀람":
+        for a in (-150, -120, -90, -60, -30):
+            r1, r2 = w * 0.55, w * 0.75
+            d.line([hx + r1 * math.cos(math.radians(a)), hy + 40 + r1 * math.sin(math.radians(a)),
+                    hx + r2 * math.cos(math.radians(a)), hy + 40 + r2 * math.sin(math.radians(a))], fill=INK, width=9)
+    elif mood == "궁금":
+        f = F.get("extrabold", 110)
+        x, y = hx + w * 0.42, hy - 70
+        d.text((x, y), "?", font=f, fill=WHITE, stroke_width=8, stroke_fill=INK)
+    elif mood in ("설명", "엄지"):
+        _star(d, hx + w * 0.48, hy - 10, 42)
+        _star(d, hx + w * 0.62, hy + 70, 24)
+        if mood == "엄지":
+            _star(d, hx - w * 0.5, hy + 20, 30)
+    elif mood == "난처":
+        x, y = hx + w * 0.45, hy + 40
+        d.polygon([(x, y - 46), (x - 26, y + 6), (x + 26, y + 6)], fill=(140, 200, 255), outline=INK)
+        d.ellipse([x - 27, y - 22, x + 27, y + 32], fill=(140, 200, 255), outline=INK, width=4)
 
 
 # ---------------------------------------------------------------- characters
-def _mascot_image(mood: str) -> Image.Image | None:
-    d = config.MASCOT_DIR
-    for name in (MOOD_FILES.get(mood, "default"), "default"):
-        p = d / f"{name}.png"
-        if p.exists():
-            return Image.open(p).convert("RGBA")
-    pngs = sorted(d.glob("*.png")) if d.exists() else []
-    return Image.open(pngs[0]).convert("RGBA") if pngs else None
+def _place(img, who: str, pose: str, height: int, cx: int, bottom: int, flip: bool) -> tuple[tuple[int, int], int]:
+    m = cast_img.get(who, pose, height, flip)
+    if m is None:
+        return (cx, bottom - height), height
+    img.paste(m, (int(cx - m.width / 2), bottom - m.height), m)
+    return (cx, bottom - m.height), m.width
 
 
-def _person(d, cx: float, cy: float, s: float, hat, vest) -> None:
-    """Drawn worker (same shape as cards.worker) with cast colors."""
-    lw = max(2, int(0.11 * s))
-    d.rounded_rectangle([cx - 1.45 * s, cy + 0.15 * s, cx + 1.45 * s, cy + 2.35 * s], radius=0.55 * s, fill=NAVY)
-    d.polygon([(cx - 1.15 * s, cy + 0.25 * s), (cx - 0.28 * s, cy + 0.25 * s), (cx - 0.5 * s, cy + 2.15 * s), (cx - 1.15 * s, cy + 2.15 * s)], fill=vest)
-    d.polygon([(cx + 1.15 * s, cy + 0.25 * s), (cx + 0.28 * s, cy + 0.25 * s), (cx + 0.5 * s, cy + 2.15 * s), (cx + 1.15 * s, cy + 2.15 * s)], fill=vest)
-    d.line([(cx - 0.95 * s, cy + 1.25 * s), (cx - 0.55 * s, cy + 1.25 * s)], fill=WHITE, width=lw)
-    d.line([(cx + 0.95 * s, cy + 1.25 * s), (cx + 0.55 * s, cy + 1.25 * s)], fill=WHITE, width=lw)
-    d.ellipse([cx - 0.9 * s, cy - 1.15 * s, cx + 0.9 * s, cy + 0.62 * s], fill=SKIN, outline=NAVY, width=lw)
-    cards.hardhat(d, cx, cy - 0.88 * s, 0.95 * s, color=hat)
-    d.ellipse([cx - 0.46 * s, cy - 0.2 * s, cx - 0.24 * s, cy + 0.02 * s], fill=NAVY)
-    d.ellipse([cx + 0.24 * s, cy - 0.2 * s, cx + 0.46 * s, cy + 0.02 * s], fill=NAVY)
-    d.arc([cx - 0.33 * s, cy - 0.12 * s, cx + 0.33 * s, cy + 0.35 * s], 20, 160, fill=NAVY, width=lw)
-
-
-def _draw_character(img: Image.Image, d, who: str, mood: str, slot: str, flip: bool) -> tuple[int, int]:
-    """Draw one character standing on the ground. Returns the (x, y) point a speech tail should aim at."""
-    cx = SLOT_X[slot]
-    if who == config.MASCOT_NAME:
-        m = _mascot_image(mood)
-        if m is not None:
-            h = 470
-            w = int(m.width * h / m.height)
-            if w > 440:
-                w, h = 440, int(m.height * 440 / m.width)
-            m = m.resize((w, h), Image.LANCZOS)
-            if flip:
-                m = m.transpose(Image.FLIP_LEFT_RIGHT)
-            img.paste(m, (int(cx - w / 2), FEET_Y - h), m)
-            return cx, FEET_Y - h + 10
-        hat, vest = YEL, (255, 168, 38)
-    else:
-        hat, vest = CAST_COLORS.get(who, CAST_COLORS["신입"])
-    s = 118
-    cy = FEET_Y - 2.35 * s
-    _person(d, cx, cy, s, hat, vest)
-    return cx, int(cy - 1.2 * s)
-
-
-def _name_tag(d, F: Fonts, who: str, x: int) -> None:
-    f = F.get("bold", 30)
-    w = d.textlength(who, font=f)
-    d.rounded_rectangle([x - w / 2 - 16, FEET_Y - 4, x + w / 2 + 16, FEET_Y + 40], radius=20, fill=NAVY)
-    d.text((x - w / 2, FEET_Y + 1), who, font=f, fill=WHITE)
-
-
-# ---------------------------------------------------------------- panel parts
-def _backdrop(d) -> None:
-    d.rectangle([PAD, PAD, PW - PAD, PH - PAD], fill=SKY)
-    gy = FEET_Y - 40
-    # scaffolding in the back, always the same
-    for x in range(PAD + 60, PW - PAD, 150):
-        d.line([x, PAD + 260, x, gy], fill=SCAFF, width=8)
-    for y in range(PAD + 300, gy, 130):
-        d.line([PAD, y, PW - PAD, y], fill=SCAFF, width=8)
-    d.rectangle([PAD, gy, PW - PAD, PH - PAD], fill=GROUND)
-
-
-def _narration(d, F: Fonts, text: str) -> int:
+# ---------------------------------------------------------------- text boxes
+def _narration(d, F: Fonts, text: str, x: int, y: int, maxw: int) -> int:
     if not text:
-        return PAD + 30
-    f = F.get("medium", 38)
-    lines = wordwrap(d, text, f, PW - 2 * PAD - 120, -0.5)[:2]
-    h = 30 + len(lines) * 52
-    d.rounded_rectangle([PAD + 30, PAD + 30, PW - PAD - 30, PAD + 30 + h], radius=18, fill=YTINT, outline=YEL, width=4)
-    y = PAD + 44
+        return y
+    f = F.get("semibold", 34)
+    lines = wrap(d, text, f, maxw - 48, -0.5)[:2]
+    w = max(tlen(d, ln, f, -0.5) for ln in lines) + 48
+    h = 26 + 46 * len(lines)
+    d.rectangle([x, y, x + w, y + h], fill=INK)
+    ty = y + 13
     for ln in lines:
-        dtext(d, PAD + 60, y, ln, f, CAPTION, tr=-0.5)
-        y += 52
-    return PAD + 30 + h + 24
+        dtext(d, x + 24, ty, ln, f, WHITE, tr=-0.5)
+        ty += 46
+    return y + h
 
 
-def _bubble(d, F: Fonts, text: str, top: int, side: str, target: tuple[int, int]) -> int:
-    f = F.get("bold", 44)
-    maxw = 560
-    lines = wordwrap(d, text, f, maxw, -1)[:4]
+def _measure_bubble(d, F: Fonts, text: str, maxw: int):
+    f = F.get("bold", BUBBLE_FONT)
+    lines = wrap(d, text, f, maxw, -1)[:4]
     tw = max(tlen(d, ln, f, -1) for ln in lines)
-    bw, bh = int(tw + 72), int(len(lines) * 60 + 44)
-    x0 = PAD + 40 if side == "left" else (PW - PAD - 40 - bw if side == "right" else (PW - bw) // 2)
-    box = [x0, top, x0 + bw, top + bh]
-    # tail toward the speaker's head
+    return f, lines, int(tw + 84), int(len(lines) * BUBBLE_LH + 56)
+
+
+def _bubble(d, F: Fonts, who: str, text: str, x: int, y: int, maxw: int, target, box) -> tuple[int, int, int, int]:
+    f, lines, bw, bh = _measure_bubble(d, F, text, maxw)
+    x = max(box[0] + 24, min(x, box[2] - 24 - bw))
+    rect = (x, y, x + bw, y + bh)
     tx, ty = target
-    bx = min(max(tx, x0 + 60), x0 + bw - 60)
-    tail_end_y = min(ty - 10, top + bh + 90)
-    d.polygon([(bx - 26, top + bh - 4), (bx + 26, top + bh - 4), (tx * 0.35 + bx * 0.65, tail_end_y)], fill=WHITE, outline=NAVY, width=5)
-    d.rounded_rectangle(box, radius=36, fill=WHITE, outline=NAVY, width=5)
-    d.rectangle([bx - 20, top + bh - 8, bx + 20, top + bh + 2], fill=WHITE)  # hide outline where tail joins
-    y = top + 22
+    bx = max(x + 70, min(tx, x + bw - 70))
+    if ty > y + bh + 20:
+        tip = (bx + (tx - bx) * 0.45, min(ty - 16, y + bh + 110))
+        d.polygon([(bx - 30, y + bh - 10), (bx + 30, y + bh - 10), tip], fill=WHITE, outline=INK, width=OUTLINE)
+    d.rounded_rectangle(rect, radius=min(56, bh // 2), fill=WHITE, outline=INK, width=OUTLINE)
+    if ty > y + bh + 20:
+        d.polygon([(bx - 24, y + bh - 14), (bx + 24, y + bh - 14), (bx, y + bh + 4)], fill=WHITE)
+    ty2 = y + 28
     for ln in lines:
         lw = tlen(d, ln, f, -1)
-        dtext(d, x0 + (bw - lw) / 2, y, ln, f, NAVY, tr=-1)
-        y += 60
-    return top + bh + 34
+        dtext(d, x + (bw - lw) / 2, ty2, ln, f, NAVY, tr=-1)
+        ty2 += BUBBLE_LH
+    # speaker name chip on the top-left border
+    nf = F.get("bold", 26)
+    nw = d.textlength(who, font=nf)
+    d.rounded_rectangle([x + 26, y - 20, x + 26 + nw + 28, y + 22], radius=21, fill=NAVY)
+    d.text((x + 40, y + 1), who, font=nf, fill=WHITE, anchor="lm")
+    return rect
 
 
-def _frame(img: Image.Image) -> None:
+def _overlaps(a, b) -> bool:
+    return not (a[2] + 12 < b[0] or b[2] + 12 < a[0] or a[3] + 12 < b[1] or b[3] + 12 < a[1])
+
+
+# ---------------------------------------------------------------- panels
+def _canvas(h: int):
+    img = Image.new("RGB", (PW, h), WHITE)
+    return img, ImageDraw.Draw(img), (GUT, GUT, PW - GUT, h - GUT)
+
+
+def _border(d, box) -> None:
+    d.rectangle(box, outline=INK, width=OUTLINE + 1)
+
+
+def _clip(img: Image.Image, box) -> None:
+    """Wipe anything drawn outside the panel back to the white gutter."""
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle([PAD, PAD, PW - PAD, PH - PAD], radius=28, outline=NAVY, width=6)
+    x0, y0, x1, y1 = box
+    d.rectangle([0, 0, PW, y0 - 1], fill=WHITE)
+    d.rectangle([0, y1 + 1, PW, img.height], fill=WHITE)
+    d.rectangle([0, 0, x0 - 1, img.height], fill=WHITE)
+    d.rectangle([x1 + 1, 0, PW, img.height], fill=WHITE)
 
 
-# ---------------------------------------------------------------- public
 def title_panel(F: Fonts, series: str, title: str, subtitle: str, path: Path) -> Path:
-    img = Image.new("RGB", (PW, PH), BG)
-    d = ImageDraw.Draw(img)
-    d.rectangle([PAD, PAD, PW - PAD, PH - PAD], fill=WHITE)
-    cards.hardhat(d, PAD + 100, PAD + 120, 40)
-    dtext(d, PAD + 160, PAD + 78, series, F.get("bold", 58), NAVY, tr=-1)
-    f, lines, size = cards.fit_title(d, F, title, PW - 2 * PAD - 120, 3, -1.5)
-    y = PAD + 260
+    img, d, box = _canvas(1200)
+    x0, y0, x1, y1 = box
+    d.rectangle(box, fill=BLUE)
+    for k in range(7):
+        r = 900 - k * 120
+        d.ellipse([x1 - r // 2 - 60, y1 - r // 2 - 40, x1 + r // 2 - 60, y1 + r // 2 - 40], outline=(84, 134, 255), width=3)
+    # series sticker
+    sf = F.get("extrabold", 44)
+    sw = d.textlength(series, font=sf)
+    d.rounded_rectangle([x0 + 50, y0 + 56, x0 + 50 + sw + 120, y0 + 140], radius=42, fill=WHITE, outline=INK, width=OUTLINE)
+    hardhat(d, x0 + 100, y0 + 96, 22)
+    d.text((x0 + 140, y0 + 98), series, font=sf, fill=NAVY, anchor="lm")
+
+    f, lines, size = fit_title(d, F, title, x1 - x0 - 110, 3, -2, start=116, minimum=76)
+    y = y0 + 210
     for i, ln in enumerate(lines):
-        if i == len(lines) - 1 and len(lines) > 1:
-            lw = tlen(d, ln, f, -1.5)
-            d.rounded_rectangle([PAD + 50, y + size * 0.12, PAD + 78 + lw, y + size * 1.06], radius=18, fill=YEL)
-        dtext(d, PAD + 60, y, ln, f, NAVY, tr=-1.5)
-        y += int(size * 1.26)
+        last = i == len(lines) - 1 and len(lines) > 1
+        if last:
+            lw = tlen(d, ln, f, -2)
+            d.rounded_rectangle([x0 + 40, y + size * 0.1, x0 + 74 + lw, y + size * 1.14], radius=14, fill=YEL, outline=INK, width=OUTLINE)
+        dtext(d, x0 + 56, y, ln, f, NAVY if last else WHITE, tr=-2)
+        y += int(size * 1.3)
     if subtitle:
-        sf = F.get("medium", 40)
-        for ln in wordwrap(d, subtitle, sf, 560, -0.5)[:3]:
-            dtext(d, PAD + 60, y + 20, ln, sf, CAPTION, tr=-0.5)
-            y += 56
-    _draw_character(img, d, config.MASCOT_NAME, "엄지", "right", False)
-    _frame(img)
+        sf2 = F.get("semibold", 38)
+        for ln in wrap(d, subtitle, sf2, 430, -0.5)[:3]:
+            dtext(d, x0 + 56, y + 24, ln, sf2, WHITE, tr=-0.5)
+            y += 54
+    head, w = _place(img, config.MASCOT_NAME, "기본", 580, x1 - 215, y1 + 20, False)
+    _effect(d, F, "엄지", (head[0], head[1] + 40), w)
+    _clip(img, box)
+    _border(d, box)
+    img.save(path, "JPEG", quality=92)
+    return path
+
+
+def _board_panel(F: Fonts, p: dict, path: Path) -> Path:
+    img, d, box = _canvas(1080)
+    x0, y0, x1, y1 = box
+    _bg(d, box, "단색")
+    top = _narration(d, F, p.get("narration", ""), x0, y0, 900) + 50
+    board = p["board"]
+    bx0, bx1 = x0 + 60, x1 - 60
+    tf, tt = fit_line(d, F, "extrabold", str(board.get("title", "")), 64, 40, bx1 - bx0 - 80, -1.5)
+    bf = F.get("bold", 56)
+    body = wrap(d, str(board.get("text", "")), bf, bx1 - bx0 - 100, -1)[:4]
+    bh = 170 + 76 * len(body) + 70
+    d.rounded_rectangle([bx0 + 10, top + 12, bx1 + 10, top + bh + 12], radius=34, fill=INK)
+    d.rounded_rectangle([bx0, top, bx1, top + bh], radius=34, fill=WHITE, outline=INK, width=OUTLINE)
+    d.rounded_rectangle([bx0, top, bx1, top + 130], radius=34, fill=BLUE, outline=INK, width=OUTLINE)
+    d.rectangle([bx0 + OUTLINE, top + 70, bx1 - OUTLINE, top + 130 - OUTLINE // 2], fill=BLUE)
+    d.line([bx0, top + 130, bx1, top + 130], fill=INK, width=OUTLINE)
+    dtext(d, (bx0 + bx1) / 2 - tlen(d, tt, tf, -1.5) / 2, top + 65 - tf.size * 0.62, tt, tf, WHITE, tr=-1.5)
+    ty = top + 185
+    for ln in body:
+        dtext(d, (bx0 + bx1) / 2 - tlen(d, ln, bf, -1) / 2, ty, ln, bf, NAVY, tr=-1)
+        ty += 76
+    head, w = _place(img, config.MASCOT_NAME, "휴대폰", 500, x1 - 220, y1 + 40, False)
+    _effect(d, F, "설명", (head[0], head[1] + 30), w)
+    lines = [ln for ln in (p.get("lines") or []) if ln.get("text")][:1]
+    for ln in lines:
+        _bubble(d, F, ln.get("who") or config.MASCOT_NAME, ln["text"], x0 + 50, max(top + bh + 80, y1 - 330), 440,
+                (head[0], head[1] + 60), box)
+    _clip(img, box)
+    _border(d, box)
+    img.save(path, "JPEG", quality=92)
+    return path
+
+
+def panel(F: Fonts, p: dict, path: Path) -> Path:
+    if isinstance(p.get("board"), dict) and p["board"].get("title"):
+        return _board_panel(F, p, path)
+    lines = [ln for ln in (p.get("lines") or []) if ln.get("text")][:2]
+    who_list: list[str] = []
+    for who in [ln.get("who") or config.MASCOT_NAME for ln in lines] + list(p.get("cast") or []):
+        if who not in who_list:
+            who_list.append(who)
+    who_list = who_list[:2] or [config.MASCOT_NAME]
+    shot = p.get("shot") or ("two" if len(who_list) == 2 else "solo")
+    if shot == "two" and len(who_list) < 2:
+        shot = "solo"
+    mood = str(p.get("mood") or "기본")
+    pose = "휴대폰" if mood == "휴대폰" else "기본"
+
+    h = 1080
+    img, d, box = _canvas(h)
+    x0, y0, x1, y1 = box
+    _bg(d, box, str(p.get("bg") or ("강조" if mood == "놀람" else "현장")))
+
+    heads: dict[str, tuple[tuple[int, int], int]] = {}
+    if shot == "two":
+        for who, cx, flip in ((who_list[0], 285, False), (who_list[1], PW - 285, True)):
+            heads[who] = _place(img, who, pose if who == who_list[0] else "기본", 560, cx, y1 + 30, flip)
+    elif shot == "close":
+        who = who_list[0]
+        heads[who] = _place(img, who, pose, 1050, 330, y1 + 330, False)
+    else:
+        who = who_list[0]
+        heads[who] = _place(img, who, pose, 680, 330, y1 + 20, False)
+    first = who_list[0]
+    hd, w = heads[first]
+    _effect(d, F, mood, (hd[0], hd[1] + 60), w)
+
+    top = _narration(d, F, str(p.get("narration") or ""), x0, y0, 900) + 46
+    placed: list[tuple[int, int, int, int]] = []
+    for i, ln in enumerate(lines):
+        who = ln.get("who") or config.MASCOT_NAME
+        (hx, hy), hw = heads.get(who, heads[first])
+        if shot == "two":
+            maxw = 470
+            x = hx - 260 if hx < PW / 2 else hx - 220
+        else:
+            maxw = 520
+            x = x1 - 40 - 600
+        _, _, bw, bh = _measure_bubble(d, F, ln["text"], maxw)
+        y = top
+        rect = (x, y, x + bw, y + bh)
+        for r in placed:
+            if _overlaps(rect, r):
+                y = r[3] + 26
+                rect = (x, y, x + bw, y + bh)
+        target = (hx, hy + int(hw * 0.12))
+        placed.append(_bubble(d, F, who, ln["text"], x, y, maxw, target, box))
+    _clip(img, box)
+    _border(d, box)
     img.save(path, "JPEG", quality=92)
     return path
 
 
 def build_strip(paths: list[Path], out: Path) -> Path:
     imgs = [Image.open(p) for p in paths]
-    strip = Image.new("RGB", (PW, sum(im.height for im in imgs)), BG)
+    strip = Image.new("RGB", (PW, sum(im.height for im in imgs)), WHITE)
     y = 0
     for im in imgs:
         strip.paste(im, (0, y))
         y += im.height
     strip.save(out, "JPEG", quality=88)
     return out
-
-
-def panel(F: Fonts, p: dict, path: Path) -> Path:
-    """p = {"narration": str, "mood": str, "lines": [{"who": str, "text": str}], "cast": [str]}"""
-    img = Image.new("RGB", (PW, PH), BG)
-    d = ImageDraw.Draw(img)
-    _backdrop(d)
-    lines = [ln for ln in (p.get("lines") or []) if ln.get("text")][:2]
-    cast: list[str] = []
-    for who in [ln.get("who") or config.MASCOT_NAME for ln in lines] + list(p.get("cast") or []):
-        if who not in cast:
-            cast.append(who)
-    cast = cast[:2] or [config.MASCOT_NAME]
-    slots = ["left", "right"] if len(cast) == 2 else ["left"]
-    heads: dict[str, tuple[int, int]] = {}
-    for who, slot in zip(cast, slots):
-        heads[who] = _draw_character(img, d, who, str(p.get("mood") or "기본"), slot, flip=(slot == "right"))
-        _name_tag(d, F, who, SLOT_X[slot])
-    top = _narration(d, F, str(p.get("narration") or ""))
-    for ln in lines:
-        who = ln.get("who") or config.MASCOT_NAME
-        side = "left" if heads.get(who, (0, 0))[0] < PW / 2 else "right"
-        if len(cast) == 1:
-            side = "right"
-        top = _bubble(d, F, str(ln["text"]), top, side, heads.get(who, (PW // 2, FEET_Y - 400)))
-    _frame(img)
-    img.save(path, "JPEG", quality=92)
-    return path

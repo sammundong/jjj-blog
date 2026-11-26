@@ -26,7 +26,7 @@ TIMEZONE = "Asia/Seoul"
 
 # Model and output length. Override the model with the JJJ_MODEL env var.
 MODEL = os.environ.get("JJJ_MODEL") or "claude-sonnet-5-5"
-MAX_TOKENS = 12000
+MAX_TOKENS = 20000
 
 # Primary sources: the only domains web_fetch may open. Subdomains are included automatically.
 PRIMARY_DOMAINS = [
