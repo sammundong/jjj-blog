@@ -161,12 +161,12 @@ def test_webtoon_sample_and_rerender():
         assert main.main(["--sample", "--sample-webtoon", "--date", "2026-12-02"]) == 0
         d = config.SAMPLE_OUTPUT_DIR / "2026-12-02"
         cards_made = sorted(d.glob("card_*.jpg"))
-        assert len(cards_made) == 7, cards_made  # title panel + 6 panels
+        assert len(cards_made) == 10, cards_made  # title panel + 7 panels + 2 summary cards
         html_text = (d / "post.html").read_text(encoding="utf-8")
-        assert html_text.count("data:image/jpeg;base64,") == 7 and "제목 복사" in html_text
+        assert html_text.count("data:image/jpeg;base64,") == 10 and "제목 복사" in html_text
         assert "<table" in html_text and "다음 편 예고" in html_text
         assert main.main(["--rerender", str(d)]) == 0
-        assert len(sorted(d.glob("card_*.jpg"))) == 7
+        assert len(sorted(d.glob("card_*.jpg"))) == 10
     finally:
         config.SAMPLE_OUTPUT_DIR = saved
 

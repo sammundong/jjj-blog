@@ -4,6 +4,6 @@
 형식: 날짜 | 상태 | 분류 | 제목 | 주제 | 출처
 
 - 2026-11-26 | 준비됨 | 제도 변경 | 올겨울 한파, 현장이 챙길 것 4가지 | 한파 안전 대책기간 현장 점검 | https://www.korea.kr/news/policyNewsView.do?newsId=148975675 https://www.moel.go.kr/news/enews/report/enewsView.do?news_seq=20294
-- 2026-11-30 | 준비됨 | 제도 변경 | 퇴직공제 일액 8,700원, 우리 현장은? | 퇴직공제 일액 8,700원, 적용 기준 확인 | https://www.korea.kr/news/policyNewsView.do?newsId=148961698
-- 2026-12-04 | 준비됨 | 제도 변경 | 불법하도급 자진신고, 1월 23일부터 달라져요 | 불법하도급 자진신고 감경 2027.1.23 시행 | https://www.law.go.kr/LSW/lsRvsDocListP.do?lsId=002115&chrClsCd=010202&lsRvsGubun=all
-- 2026-12-02 | 준비됨 | 계약서·서류 | 내일 첫 출근, 이수증은요? | 건설업 기초안전보건교육과 이수증 쉽게 알기 | https://www.law.go.kr/LSW/lumLsLinkPop.do?lspttninfSeq=75489&chrClsCd=010202
+- 2026-11-30 | 준비됨 | 제도 변경 | 전자카드 단말기, 이제 법에 나와요 | 전자카드 단말기 설치·운영, 법률로 규정 | https://law.go.kr/LSW/lsRvsRsnListP.do?lsId=000120&chrClsCd=010202&lsRvsGubun=all
+- 2026-12-02 | 준비됨 | 계약서·서류 | 일당 얘기만 하면 계약 끝일까요? | 근로계약서에 적는 항목, 용어로 풀기 | https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1015677481&chrClsCd=010202 https://www.moel.go.kr/mainpop2.do
+- 2026-12-04 | 준비됨 | 제도 변경 | 퇴직공제 하루 8,700원, 우리 현장은? | 퇴직공제부금 하루 6,500원→8,700원, 적용 공사 확인 | https://www.korea.kr/briefing/pressReleaseView.do?newsId=156751662&call_from=rsslink https://m.work24.go.kr/cm/c/f/1100/selecSystInfo.do?currentPageNo=1&recordCountPerPage=10&systId=SI00000311&systClId=SC00000343&systClId=SC00000343

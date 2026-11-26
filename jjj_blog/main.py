@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import cards, checks, comic, compose, config, ledger, notify, research
+from . import cards, checks, comic, compose, config, infocards, ledger, notify, research
 
 READY, CHECK, DUP, BLOCK, SKIP = "준비됨", "확인 필요", "중복 의심", "게시 금지", "주제 없음"
 EMOJI = {READY: "✅", CHECK: "⚠️", DUP: "🔁", BLOCK: "⛔", SKIP: "⏸️"}
@@ -92,6 +92,15 @@ def normalize(raw: dict) -> dict:
     rows = [[str(x) for x in r] for r in (t.get("rows") or []) if isinstance(r, list)]
     d["summary_table"] = {"title": str(t.get("title") or ""), "headers": [str(x) for x in (t.get("headers") or [])],
                           "rows": rows} if rows else {}
+    info = []
+    for c in d.get("cards") or []:
+        if not isinstance(c, dict) or c.get("type") not in infocards.TYPES:
+            continue
+        c = {k: (nl(v) if isinstance(v, str) else v) for k, v in c.items()}
+        if c["type"] in ("points", "checklist"):
+            c["items"] = [x if isinstance(x, dict) else nl(x) for x in (c.get("items") or []) if x]
+        info.append(c)
+    d["cards"] = info[:7]
     v = d.get("safety")
     d["safety"] = [] if not v else ([v] if isinstance(v, str) else [str(x) for x in v if x])
     for k in ("next_teaser", "comment_question"):
@@ -150,42 +159,38 @@ def judge(data: dict, recent: list[dict]) -> dict:
     return r
 
 
-def render(data: dict, run_dir: Path) -> tuple[list[Path], str]:
+def render(data: dict, run_dir: Path, today: date | None = None) -> tuple[list[Path], str]:
     F = cards.Fonts()
     for old in run_dir.glob("card_*.jpg"):
         old.unlink()
+    info = data.get("cards") or []
     if data["format"] == "webtoon":
         cm = data["comic"]
         seq = [comic.title_panel(F, "직직툰", cm["title"], cm["subtitle"], run_dir / "card_1.jpg")]
         for p in cm["panels"][:10]:
             seq.append(comic.panel(F, p, run_dir / f"card_{len(seq) + 1}.jpg"))
+        for k, c in enumerate(info[:3], 1):  # summary cards after the comic
+            seq.append(infocards.render(F, c, "직직툰 정리", k, len(info[:3]), run_dir / f"card_{len(seq) + 1}.jpg"))
         comic.build_strip(seq, run_dir / "strip.jpg")
         return seq, F.describe()
     c = data["card"]
-    total = 4 + (1 if c["number"] else 0)
-    seq: list[Path] = []
-
-    def nxt() -> tuple[int, Path]:
-        return len(seq) + 1, run_dir / f"card_{len(seq) + 1}.jpg"
-
-    page, p = nxt()
-    seq.append(cards.card(F, data["category"], c["title"], [], c["caption1"] or "이번 달 현장에서 꼭 확인하세요",
-                          page, total, p, highlight_last=True, mascot=True))
-    cat2, title2 = compose.CARD2.get(data["category"], compose.CARD2["현장 꿀팁"])
-    page, p = nxt()
-    seq.append(cards.card(F, cat2, title2, c["points"][:3], c["caption2"] or "핵심만 정리했어요", page, total, p))
-    if c["number"]:
-        n = c["number"]
-        page, p = nxt()
-        seq.append(cards.number_card(F, "숫자로 보기", str(n.get("label") or "숫자로 보기"), str(n["before"]),
-                                     str(n["after"]), str(n.get("caption") or "숫자로 한눈에"), page, total, p))
-    page, p = nxt()
-    seq.append(cards.card(F, "현장에서 할 일", c["todo_title"], c["todo_points"][:3], c["caption3"] or "순서대로만 하면 됩니다",
-                          page, total, p))
-    src = c["source_points"][:2] or [s.get("org", "") for s in data["sources"]][:2]
-    page, p = nxt()
-    seq.append(cards.card(F, "출처·안내", "자세한 내용은\n원문에서", src + ["직직직 블로그에 전문 정리"],
-                          "공고는 직직직에서 무료로", page, total, p, mascot=True))
+    if not info:  # older JSON without "cards": build the same middle cards from the "card" fields
+        cat2, title2 = compose.CARD2.get(data["category"], compose.CARD2["현장 꿀팁"])
+        info = [{"type": "points", "title": title2, "items": c["points"], "caption": c["caption2"] or "핵심만 정리했어요"}]
+        if c["number"]:
+            n = c["number"]
+            info.append({"type": "number", "title": str(n.get("label") or "숫자로 보기"), "before": n["before"],
+                         "after": n["after"], "caption": str(n.get("caption") or "숫자로 한눈에")})
+        info.append({"type": "checklist", "title": c["todo_title"], "items": c["todo_points"],
+                     "caption": c["caption3"] or "순서대로만 하면 됩니다"})
+    kicker = f"부울경 건설현장 · {today.strftime('%Y.%m.%d')}" if today else "부울경 건설현장"
+    total = len(info) + 2
+    seq = [cards.card(F, data["category"], c["title"], [], c["caption1"] or "이번 달 현장에서 꼭 확인하세요",
+                      1, total, run_dir / "card_1.jpg", kicker=kicker)]
+    for k, ic in enumerate(info, 2):
+        seq.append(infocards.render(F, ic, data["category"], k, total, run_dir / f"card_{k}.jpg"))
+    src = c["source_points"][:3] or [s.get("org", "") for s in data["sources"]][:3]
+    seq.append(cards.source_card(F, src, total, total, run_dir / f"card_{total}.jpg"))
     cards.build_strip(seq, run_dir / "strip.jpg")
     return seq, F.describe()
 
@@ -239,7 +244,7 @@ def publish_label(d: date) -> str:
 
 
 def write_outputs(data: dict, today: date, run_dir: Path, publish_at: str) -> tuple[list[Path], str]:
-    images, fonts = render(data, run_dir)
+    images, fonts = render(data, run_dir, today)
     (run_dir / "post.txt").write_text(compose.compose_text(data, today, len(images)), encoding="utf-8")
     (run_dir / "post.html").write_text(compose.compose_html(data, today, images, publish_at), encoding="utf-8")
     return images, fonts
