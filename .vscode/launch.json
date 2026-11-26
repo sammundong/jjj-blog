@@ -1,0 +1,32 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "샘플로 실행 (API 없이)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "jjj_blog",
+      "args": ["--sample"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "실제 실행 (API 키 필요)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "jjj_blog",
+      "args": ["--no-notify"],
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "오프라인 테스트",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/tests/test_offline.py",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    }
+  ]
+}
