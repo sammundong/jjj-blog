@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import cards, checks, comic, compose, config, infocards, ledger, notify, research
+from . import archive, cards, checks, comic, compose, config, infocards, ledger, notify, research
 
 READY, CHECK, DUP, BLOCK, SKIP = "준비됨", "확인 필요", "중복 의심", "게시 금지", "주제 없음"
 EMOJI = {READY: "✅", CHECK: "⚠️", DUP: "🔁", BLOCK: "⛔", SKIP: "⏸️"}
@@ -317,7 +317,7 @@ def write_week_page(out_root: Path, monday: date, rows: list[tuple[date, str, Pa
 <style>body{{font-family:"Malgun Gothic",sans-serif;background:#f5f3ee;padding:24px;color:#1f2933}}
 .box{{max-width:900px;margin:0 auto 16px;background:#fff;border-radius:16px;padding:20px 24px}}
 table{{border-collapse:collapse;width:100%}}td{{border-bottom:1px solid #eee;padding:12px 8px}}</style></head><body>
-<div class="box"><h2>직직직 블로그 · {monday} 주간 예약 발행</h2>
+<div class="box"><p><a href="index.html">← 날짜별 콘텐츠 전체 보기</a></p><h2>직직직 블로그 · {monday} 주간 예약 발행</h2>
 <p>한 편씩 post.html을 열어 <b>[제목 복사] → 제목 칸</b>, <b>[본문 복사] → 본문 칸</b>에 붙여넣고, 발행 옆 ▾ → <b>예약</b>에 아래 날짜·시간을 넣습니다. ⛔·🔁 글은 올리지 않습니다.</p>
 <table>{''.join(items)}</table></div></body></html>
 """, encoding="utf-8")
@@ -329,7 +329,16 @@ def rerender(folder: Path) -> int:
     today = date.fromisoformat(folder.name[:10])
     images, _ = write_outputs(data, today, folder, publish_label(today))
     print(f"[완료] 이미지 {len(images)}장과 post.html을 다시 만들었습니다: {folder}")
+    update_index(folder.parent)
     return 0
+
+
+def update_index(out_root: Path) -> None:
+    """Rebuild output/index.html (date-by-date content page). Never fails the run."""
+    try:
+        print(f"[목록] {archive.build(out_root)}")
+    except Exception as e:  # the posts matter more than the index page
+        print(f"[목록 실패] {e}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -340,17 +349,22 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--week", action="store_true", help="다음 주 월·수·금 글 3편을 한 번에 만든다(네이버 예약 발행용)")
     ap.add_argument("--rerender", metavar="DIR", help="결과 폴더의 raw.json으로 이미지와 post.html만 다시 만든다(API 안 씀)")
     ap.add_argument("--no-notify", action="store_true", help="디스코드 알림을 보내지 않는다")
+    ap.add_argument("--index", action="store_true", help="날짜별 콘텐츠 페이지(output/index.html)만 다시 만든다(API 안 씀)")
     args = ap.parse_args(argv)
 
     load_dotenv(config.ROOT / ".env")
     if args.rerender:
         return rerender(Path(args.rerender))
+    out_root = config.SAMPLE_OUTPUT_DIR if args.sample else config.OUTPUT_DIR
+    if args.index:
+        print(f"[목록] {archive.build(out_root)}")
+        return 0
     today = today_kst(args.date)
     if not args.week:
         status, _, _ = run_one(today, args)
+        update_index(out_root)
         return 1 if status == "실패" else 0
 
-    out_root = config.SAMPLE_OUTPUT_DIR if args.sample else config.OUTPUT_DIR
     rows = []
     for d in week_dates(today):
         if (out_root / d.isoformat() / "post.html").exists() and not args.sample:
@@ -364,4 +378,5 @@ def main(argv: list[str] | None = None) -> int:
         rows.append((d, status, folder, title))
     page = write_week_page(out_root, week_dates(today)[0], rows)
     print(f"[주간 완료] {page}")
+    update_index(out_root)
     return 1 if any(r[1] == "실패" for r in rows) else 0

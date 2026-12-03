@@ -179,6 +179,29 @@ def test_week_dates_and_message():
     assert "예약 발행" in msg and "2026-11-26" in msg
 
 
+def test_archive_index_page():
+    import tempfile
+    from jjj_blog import archive
+    root = Path(tempfile.mkdtemp(prefix="jjj_index_"))
+    for name, status, fmt in (("2026-11-30", "✅ 준비됨", "newsletter"), ("2026-12-02", "⛔ 게시 금지", "webtoon"),
+                              ("2026-12-02-2", "⚠️ 확인 필요", "newsletter")):
+        d = root / name
+        d.mkdir()
+        (d / "raw.json").write_text(json.dumps({"title": f"제목 {name}", "topic": "주제", "category": "제도 변경",
+                                                "format": fmt}, ensure_ascii=False), encoding="utf-8")
+        (d / "review.md").write_text(f"# 검수표\n\n**상태: {status}**\n", encoding="utf-8")
+        (d / "post.html").write_text("x", encoding="utf-8")
+    (root / "not-a-date").mkdir()
+    entries = archive.collect(root)
+    assert [e["folder"] for e in entries] == ["2026-11-30", "2026-12-02", "2026-12-02-2"]
+    assert [e["status"] for e in entries] == ["준비됨", "게시 금지", "확인 필요"]
+    page = archive.build(root).read_text(encoding="utf-8")
+    # 11.30(월)~12.6(일) is one week, shown once under December (the month of its Thursday)
+    assert "2026년 12월" in page and "2026년 11월" not in page and "제목 2026-12-02-2" in page
+    assert page.count('data-monday="2026-11-30"') == 1
+    assert 'data-key="2026-11-30"' in page and "올리지 않는 글" in page
+
+
 if __name__ == "__main__":
     tests = [(k, v) for k, v in list(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0
