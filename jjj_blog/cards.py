@@ -1,11 +1,14 @@
 """JJJ card design system, built around the mascot (gray cat in a blue hard hat).
 
-Canvas 1080x1350 JPEG, Pretendard font, words never split across lines.
+Canvas 1080x810 (4:3) JPEG for the blog body, Pretendard font, words never split across lines.
+The cards sit between paragraphs of a Naver blog post, so they are landscape and about half the
+height of a phone screen instead of filling it.
 Rules from the design review (card-news designer, webtoon artist, mobile-UX reviewer):
-- Text >= 36px everywhere (about 12px on a phone); body 40px+; key numbers and dates 56px+.
+- Text >= 30px everywhere (about 11px on a phone); body 34px+; key numbers and dates 56px+.
 - Text contrast >= 4.5:1. Brand BLUE is for fills only; text uses BLUE_TEXT, NAVY or WHITE on BLUE_BG.
 - Only NAVY text on YEL. Content boxes use thin 3px outlines; the 6px outline is for the cover title only.
-- Page position is written as "3/7", not dots. Content grows to fill the card before the mascot is placed.
+- No page counter: each card stands alone next to its paragraph. Content grows to fill the card
+  before the mascot is placed.
 """
 from __future__ import annotations
 
@@ -16,11 +19,11 @@ from PIL import Image, ImageDraw, ImageFont
 from . import config
 from . import mascot as cast
 
-W, H = 1080, 1350
-M = 64            # outer margin
-BLUE = (57, 113, 255)       # mascot hat blue: fills and accents only
-BLUE_BG = (47, 99, 232)     # cover and header background (white text 4.8:1)
-BLUE_TEXT = (37, 88, 230)   # blue text on white/tint (5.8:1)
+W, H = 1080, 810
+M = 56  # outer margin
+BLUE = (57, 113, 255)  # mascot hat blue: fills and accents only
+BLUE_BG = (47, 99, 232)  # cover and header background (white text 4.8:1)
+BLUE_TEXT = (37, 88, 230)  # blue text on white/tint (5.8:1)
 BLUE_DARK = (34, 78, 200)
 BLUE_TINT = (236, 242, 255)
 NAVY = (23, 33, 58)
@@ -28,19 +31,19 @@ INK = (17, 17, 17)
 YEL = (255, 212, 59)
 WHITE = (255, 255, 255)
 BG = (247, 248, 252)
-GRAY = (92, 99, 117)        # secondary text (5.7:1)
-LINE = (148, 156, 176)        # box outlines (2.6:1 on BG, visible outdoors)
+GRAY = (92, 99, 117)  # secondary text (5.7:1)
+LINE = (148, 156, 176)  # box outlines (2.6:1 on BG, visible outdoors)
 LABEL_BG = (238, 241, 247)
 STRIKE = (150, 156, 170)
-OUTLINE = 6                 # cover title block and mascot-scale elements
-BOX = 3                     # content boxes
+OUTLINE = 6  # cover title block and mascot-scale elements
+BOX = 3  # content boxes
 
 TITLE_TRACK = -2.0
 BODY_TRACK = -0.6
-HEADER_H = 120
-CAPTION_Y = H - M - 72      # top of the caption bar
-LIMIT = CAPTION_Y - 30      # content must end above this
-
+HEADER_H = 92
+CAPTION_H = 60
+CAPTION_Y = H - 36 - CAPTION_H  # top of the caption bar
+LIMIT = CAPTION_Y - 22  # content must end above this
 
 # ---------------------------------------------------------------- fonts
 _REPO_FILES = {
@@ -223,87 +226,85 @@ def _new(color=BG):
 # ---------------------------------------------------------------- shared frame for content cards
 def content_frame(d, F: Fonts, cat: str) -> None:
     d.rectangle([0, 0, W, HEADER_H], fill=BLUE_BG)
-    logo(d, F, M, 34, on_blue=True, size=44)
-    pill(d, F, W - M, 30, cat, WHITE, NAVY)
+    logo(d, F, M, 24, on_blue=True, size=40)
+    pill(d, F, W - M, 16, cat, WHITE, NAVY)
 
 
-def content_title(d, F: Fonts, title: str, sub: str = "", y: int = HEADER_H + 64) -> int:
-    """Title (up to 2 lines) with a yellow marker under each line, then an optional gray subtitle."""
+def content_title(d, F: Fonts, title: str, sub: str = "", y: int = HEADER_H + 40) -> int:
+    """Title (one line, two if it must) with a yellow marker under each line, then an optional gray subtitle."""
     one = " ".join(str(title).split())
-    f, lines, size = fit_title(d, F, one, W - 2 * M, 1, TITLE_TRACK, start=76, minimum=56)
+    f, lines, size = fit_title(d, F, one, W - 2 * M, 1, TITLE_TRACK, start=64, minimum=50)
     if tlen(d, lines[0], f, TITLE_TRACK) > W - 2 * M:
-        f, lines, size = fit_title(d, F, title, W - 2 * M, 2, TITLE_TRACK, start=72, minimum=56)
+        f, lines, size = fit_title(d, F, title, W - 2 * M, 2, TITLE_TRACK, start=58, minimum=46)
     for ln in lines:
         lw = tlen(d, ln, f, TITLE_TRACK)
         d.rectangle([M - 4, y + size * 0.74, M + lw + 6, y + size * 1.06], fill=YEL)
         dtext(d, M, y, ln, f, NAVY, tr=TITLE_TRACK)
-        y += int(size * 1.26)
+        y += int(size * 1.22)
     if sub:
-        sf = F.get("semibold", 38)
-        for ln in wrap(d, sub, sf, W - 2 * M, BODY_TRACK)[:2]:
-            dtext(d, M, y + 10, ln, sf, GRAY, tr=BODY_TRACK)
-            y += 52
-        y += 10
-    return y + 34
+        sf, st = fit_line(d, F, "semibold", " ".join(str(sub).split()), 32, 30, W - 2 * M, BODY_TRACK)
+        dtext(d, M, y + 6, st, sf, GRAY, tr=BODY_TRACK)
+        y += 46
+    return y + 30
 
 
 POSES = ("휴대폰", "기본", "앉음")
 
 
 def fill_mascot(img, y_end: int, page: int) -> bool:
-    """Mascot (230~340px) in the bottom-right free space, never over content. Rotates poses by page."""
-    space = CAPTION_Y - 12 - y_end - 16
-    if not cast.available() or space < 230:
+    """Mascot (190~260px) in the bottom-right free space, never over content. Rotates poses by page."""
+    space = CAPTION_Y - 10 - y_end - 12
+    if not cast.available() or space < 190:
         return False
-    paste_mascot(img, POSES[page % len(POSES)], min(340, space), W - 40, CAPTION_Y - 12)
+    paste_mascot(img, POSES[page % len(POSES)], min(260, space), W - 32, CAPTION_Y - 10)
     return True
 
 
 def caption_bar(d, F: Fonts, caption: str, page: int, total: int) -> None:
+    """Small brand mark on the left, caption pill on the right. No page counter: cards sit between paragraphs."""
     y = CAPTION_Y
-    pf = F.get("bold", 36)
-    d.text((M, y + 36), f"{page}/{total}", font=pf, fill=NAVY, anchor="lm")
+    bf = F.get("bold", 28)
+    dtext(d, M, y + CAPTION_H / 2 - 28 * 0.62, "직직직 · 3jik.com", bf, GRAY, tr=BODY_TRACK)
     if caption:
-        cf, ct = fit_line(d, F, "bold", caption, 38, 32, W - 2 * M - 160, BODY_TRACK)
+        cf, ct = fit_line(d, F, "bold", caption, 34, 30, W - 2 * M - 300, BODY_TRACK)
         cw = tlen(d, ct, cf, BODY_TRACK)
-        d.rounded_rectangle([W - M - cw - 56, y, W - M, y + 72], radius=36, fill=NAVY)
-        dtext(d, W - M - cw - 28, y + 36 - cf.size * 0.62, ct, cf, WHITE, tr=BODY_TRACK)
+        d.rounded_rectangle([W - M - cw - 52, y, W - M, y + CAPTION_H], radius=CAPTION_H // 2, fill=NAVY)
+        dtext(d, W - M - cw - 26, y + CAPTION_H / 2 - cf.size * 0.62, ct, cf, WHITE, tr=BODY_TRACK)
 
 
 # ---------------------------------------------------------------- cover
 def cover(F: Fonts, cat: str, title: str, caption: str, page: int, total: int, path: Path, kicker: str = "") -> Path:
     img, d = _new(BLUE_BG)
-    # yellow burst behind the mascot
+    # light rays behind the mascot
     import math
-    cx, cy = W - 250, H - 420
+    cx, cy = W - 220, H - 280
     for k in range(12):
         a1, a2 = math.radians(k * 30), math.radians(k * 30 + 12)
-        d.polygon([(cx, cy), (cx + 1200 * math.cos(a1), cy + 1200 * math.sin(a1)),
-                   (cx + 1200 * math.cos(a2), cy + 1200 * math.sin(a2))], fill=(40, 90, 225))
-    logo(d, F, M, 52, on_blue=True)
-    pill(d, F, W - M, 48, cat, WHITE, NAVY)
-    y = M + 150
+        d.polygon([(cx, cy), (cx + 1400 * math.cos(a1), cy + 1400 * math.sin(a1)),
+                   (cx + 1400 * math.cos(a2), cy + 1400 * math.sin(a2))], fill=(40, 90, 225))
+    logo(d, F, M, 40, on_blue=True, size=44)
+    pill(d, F, W - M, 34, cat, WHITE, NAVY)
+    tw = W - 2 * M - 370  # the mascot owns the right side
+    y = 150
     if kicker:
-        kf = F.get("bold", 38)
+        kf = F.get("bold", 34)
         dtext(d, M, y, kicker, kf, WHITE, tr=BODY_TRACK)
-        y += 70
-    f, lines, size = fit_title(d, F, title, W - 2 * M - 10, 3, TITLE_TRACK, start=124, minimum=80)
+        y += 60
+    f, lines, size = fit_title(d, F, title, tw, 3, TITLE_TRACK, start=100, minimum=64)
     for i, ln in enumerate(lines):
         last = i == len(lines) - 1 and len(lines) > 1
         if last:
             lw = tlen(d, ln, f, TITLE_TRACK)
-            d.rounded_rectangle([M - 16, y + size * 0.08, M + lw + 20, y + size * 1.16], radius=16, fill=YEL, outline=INK, width=OUTLINE)
+            d.rounded_rectangle([M - 14, y + size * 0.08, M + lw + 18, y + size * 1.16], radius=14, fill=YEL, outline=INK, width=OUTLINE)
         dtext(d, M, y, ln, f, NAVY if last else WHITE, tr=TITLE_TRACK)
-        y += int(size * 1.3)
+        y += int(size * 1.28)
     if caption:
-        sf = F.get("semibold", 44)
-        y += 30
-        for ln in wrap(d, caption, sf, 560, BODY_TRACK)[:2]:
+        sf = F.get("semibold", 36)
+        y += 24
+        for ln in wrap(d, caption, sf, tw, BODY_TRACK)[:2]:
             dtext(d, M, y, ln, sf, WHITE, tr=BODY_TRACK)
-            y += 58
-    paste_mascot(img, "기본", 680, W + 20, H + 10)
-    d.rounded_rectangle([M - 4, H - M - 64, M + 110, H - M + 4], radius=34, fill=NAVY)
-    d.text((M + 53, H - M - 30), f"{page}/{total}", font=F.get("bold", 36), fill=WHITE, anchor="mm")
+            y += 48
+    paste_mascot(img, "기본", 500, W + 10, H + 10)
     img.save(path, "JPEG", quality=92)
     return path
 
@@ -312,42 +313,43 @@ def cover(F: Fonts, cat: str, title: str, caption: str, page: int, total: int, p
 def boxes(d, F: Fonts, y0: int, items: list, icon: str, limit: int = LIMIT) -> int:
     """Numbered or checkbox rows. Items are strings or {"text", "sub"}. Picks the largest size that fits."""
     norm = [(it.get("text", ""), it.get("sub", "")) if isinstance(it, dict) else (str(it), "") for it in items]
-    gap = 22
-    for size in (54, 50, 46, 42, 40):
-        tf, sf = F.get("bold", size), F.get("medium", 36)
-        lh, slh = int(size * 1.3), 48
+    gap = 14
+    textw = W - 2 * M - 140
+    for size in (46, 42, 40, 38, 36, 34, 32):
+        tf, sf = F.get("bold", size), F.get("medium", max(28, size - 8))
+        lh, slh = int(size * 1.28), int(max(28, size - 8) * 1.3)
         y = y0
         layout = []
         for text, sub in norm:
-            lines = wrap(d, text, tf, W - 2 * M - 170, BODY_TRACK)[:3]
-            slines = wrap(d, sub, sf, W - 2 * M - 170, BODY_TRACK)[:2] if sub else []
-            bh = max(int(size * 2.5), 48 + lh * len(lines) + slh * len(slines))
+            lines = wrap(d, text, tf, textw, BODY_TRACK)[:3]
+            slines = wrap(d, sub, sf, textw, BODY_TRACK)[:2] if sub else []
+            bh = max(int(size * 2.0), 30 + lh * len(lines) + slh * len(slines))
             layout.append((lines, slines, y, bh))
             y += bh + gap
-        if y - gap <= limit or size == 40:
+        if y - gap <= limit or size == 32:
             break
     slack = limit - (y - gap)
-    if 0 < slack < 340 and len(layout) > 1:  # no room for the mascot: spread rows to fill the card
-        extra = min(70, slack // (len(layout) - 1))
+    if 0 < slack < 300 and len(layout) > 1:  # no room for the mascot: spread rows to fill the card
+        extra = min(40, slack // (len(layout) - 1))
         layout = [(a, b, by + k * extra, bh) for k, (a, b, by, bh) in enumerate(layout)]
-    elif 0 < slack < 340 and layout:
+    elif 0 < slack < 300 and layout:
         a, b, by, bh = layout[0]
         layout = [(a, b, by + slack // 3, bh)]
     for i, (lines, slines, by, bh) in enumerate(layout, 1):
-        d.rounded_rectangle([M, by, W - M, by + bh], radius=26, fill=WHITE, outline=LINE, width=BOX)
-        cx, cy = M + 66, by + bh / 2
+        d.rounded_rectangle([M, by, W - M, by + bh], radius=22, fill=WHITE, outline=LINE, width=BOX)
+        cx, cy = M + 54, by + bh / 2
         if icon == "check":
-            d.rounded_rectangle([cx - 28, cy - 28, cx + 28, cy + 28], radius=9, fill=BLUE_TEXT)
-            d.line([(cx - 14, cy + 1), (cx - 3, cy + 12), (cx + 15, cy - 12)], fill=WHITE, width=8, joint="curve")
+            d.rounded_rectangle([cx - 25, cy - 25, cx + 25, cy + 25], radius=8, fill=BLUE_TEXT)
+            d.line([(cx - 12, cy + 1), (cx - 3, cy + 10), (cx + 13, cy - 10)], fill=WHITE, width=7, joint="curve")
         else:
-            d.ellipse([cx - 32, cy - 32, cx + 32, cy + 32], fill=BLUE)
-            d.text((cx, cy), str(i), font=F.get("extrabold", 38), fill=WHITE, anchor="mm")
+            d.ellipse([cx - 27, cy - 27, cx + 27, cy + 27], fill=BLUE)
+            d.text((cx, cy), str(i), font=F.get("extrabold", 32), fill=WHITE, anchor="mm")
         ty = by + (bh - lh * len(lines) - slh * len(slines)) / 2
         for ln in lines:
-            dtext(d, M + 128, ty, ln, tf, NAVY, tr=BODY_TRACK)
+            dtext(d, M + 104, ty, ln, tf, NAVY, tr=BODY_TRACK)
             ty += lh
         for ln in slines:
-            dtext(d, M + 128, ty + 4, ln, sf, GRAY, tr=BODY_TRACK)
+            dtext(d, M + 104, ty + 2, ln, sf, GRAY, tr=BODY_TRACK)
             ty += slh
     return layout[-1][2] + layout[-1][3] if layout else y0
 
@@ -359,7 +361,7 @@ def card(F: Fonts, cat: str, title: str, subs: list, caption: str, page: int, to
     img, d = _new()
     content_frame(d, F, cat)
     y = content_title(d, F, title)
-    end = boxes(d, F, y, [s for s in subs if s][:5], "num", limit=LIMIT - (340 if mascot else 0))
+    end = boxes(d, F, y, [s for s in subs if s][:5], "num", limit=LIMIT - (260 if mascot else 0))
     fill_mascot(img, end, page)
     caption_bar(d, F, caption, page, total)
     img.save(path, "JPEG", quality=92)
@@ -367,17 +369,24 @@ def card(F: Fonts, cat: str, title: str, subs: list, caption: str, page: int, to
 
 
 def source_card(F: Fonts, items: list[str], page: int, total: int, path: Path) -> Path:
-    """Closing card: sources, then a blue call-to-action block."""
+    """Closing card: sources as short lines, then a blue call-to-action block."""
     img, d = _new()
     content_frame(d, F, "출처·안내")
-    y = content_title(d, F, "자세한 내용은\n원문에서", "숫자와 날짜는 모두 공공기관 원문에서 확인했어요")
-    cta_top = CAPTION_Y - 30 - 250
-    boxes(d, F, y, [s for s in items if s][:3], "num", limit=cta_top - 40)
-    d.rounded_rectangle([M, cta_top, W - M, cta_top + 250], radius=34, fill=BLUE_BG)
-    paste_mascot(img, "휴대폰", 300, W - M - 10, cta_top + 250)
-    dtext(d, M + 44, cta_top + 44, "네이버에서 '직직직' 검색", F.get("extrabold", 52), WHITE, tr=-1)
-    dtext(d, M + 44, cta_top + 122, "건설 구인구직 공고 무료 등록", F.get("semibold", 38), (220, 230, 255), tr=BODY_TRACK)
-    dtext(d, M + 44, cta_top + 176, "3jik.com", F.get("bold", 38), YEL, tr=BODY_TRACK)
+    y = content_title(d, F, "자세한 내용은 원문에서", "숫자와 날짜는 모두 공공기관 원문에서 확인했어요")
+    cta_h = 170
+    cta_top = CAPTION_Y - 22 - cta_h
+    for it in [s for s in items if s][:3]:
+        if y + 48 > cta_top - 20:
+            break
+        f, t = fit_line(d, F, "semibold", str(it), 34, 28, W - 2 * M - 40, BODY_TRACK)
+        d.ellipse([M + 4, y + 16, M + 18, y + 30], fill=BLUE)
+        dtext(d, M + 34, y, t, f, NAVY, tr=BODY_TRACK)
+        y += 54
+    d.rounded_rectangle([M, cta_top, W - M, cta_top + cta_h], radius=30, fill=BLUE_BG)
+    paste_mascot(img, "휴대폰", 230, W - M - 10, cta_top + cta_h)
+    dtext(d, M + 40, cta_top + 34, "네이버에서 '직직직' 검색", F.get("extrabold", 46), WHITE, tr=-1)
+    x = dtext(d, M + 40, cta_top + 104, "건설 구인구직 공고 무료 등록 · ", F.get("semibold", 34), (220, 230, 255), tr=BODY_TRACK)
+    dtext(d, x, cta_top + 104, "3jik.com", F.get("bold", 34), YEL, tr=BODY_TRACK)
     caption_bar(d, F, "이웃추가하면 월·수·금 소식", page, total)
     img.save(path, "JPEG", quality=92)
     return path
@@ -385,30 +394,39 @@ def source_card(F: Fonts, items: list[str], page: int, total: int, path: Path) -
 
 def number_card(F: Fonts, cat: str, label: str, before: str, after: str, caption: str,
                 page: int, total: int, path: Path) -> Path:
-    """Before -> after number card, with the words 이전/이후 so meaning never relies on color alone."""
+    """Before -> after side by side, with the words 이전/이후 so meaning never relies on color alone."""
     img, d = _new()
     content_frame(d, F, cat)
     y = content_title(d, F, label)
-    maxw = W - 2 * M - 100
-    bh = 640
-    d.rounded_rectangle([M, y, W - M, y + bh], radius=34, fill=WHITE, outline=LINE, width=BOX)
-    lab = F.get("bold", 38)
-    d.rounded_rectangle([M + 44, y + 44, M + 164, y + 100], radius=28, fill=LABEL_BG)
-    d.text((M + 104, y + 72), "이전", font=lab, fill=GRAY, anchor="mm")
-    bf, btxt = fit_line(d, F, "bold", before, 100, 60, maxw, -1)
+    half = (W - 2 * M) // 2
+    bf, btxt = fit_line(d, F, "bold", before, 84, 44, half - 100, -1)
+    af, atxt = fit_line(d, F, "extrabold", after, 120, 56, half - 80, -2)
+    bh = min(LIMIT - y, 112 + int(af.size * 1.3) + 40)
+    rx = M + half
+    d.rounded_rectangle([M, y, W - M, y + bh], radius=30, fill=WHITE, outline=LINE, width=BOX)
+    d.rounded_rectangle([rx, y, W - M, y + bh], radius=30, fill=BLUE_TINT)
+    d.rectangle([rx, y, rx + 30, y + bh], fill=BLUE_TINT)
+    d.rounded_rectangle([M, y, W - M, y + bh], radius=30, outline=LINE, width=BOX)
+    lab = F.get("bold", 32)
+    # left: before
+    d.rounded_rectangle([M + 36, y + 32, M + 136, y + 82], radius=25, fill=LABEL_BG)
+    d.text((M + 86, y + 57), "이전", font=lab, fill=GRAY, anchor="mm")
+    vy = y + 112 + (af.size * 1.3 - bf.size * 1.2) / 2
     bw = tlen(d, btxt, bf, -1)
-    dtext(d, M + 48, y + 120, btxt, bf, STRIKE, tr=-1)
-    sy = y + 120 + int(bf.size * 0.64)
-    d.line([M + 40, sy, M + 56 + bw, sy], fill=STRIKE, width=max(6, bf.size // 12))
-    ay = y + 150 + int(bf.size * 1.15)
-    d.polygon([(M + 74, ay), (M + 134, ay), (M + 104, ay + 40)], fill=BLUE_TEXT)
-    d.rounded_rectangle([M + 44, ay + 64, M + 164, ay + 120], radius=28, fill=BLUE)
-    d.text((M + 104, ay + 92), "이후", font=lab, fill=WHITE, anchor="mm")
-    af, atxt = fit_line(d, F, "extrabold", after, 160, 80, maxw, -2)
+    dtext(d, M + 40, vy, btxt, bf, STRIKE, tr=-1)
+    sy = vy + int(bf.size * 0.64)
+    d.line([M + 32, sy, M + 48 + bw, sy], fill=STRIKE, width=max(5, bf.size // 12))
+    # arrow on the seam
+    mid = y + 112 + af.size * 0.65
+    d.ellipse([rx - 30, mid - 30, rx + 30, mid + 30], fill=BLUE_TEXT)
+    d.polygon([(rx - 10, mid - 16), (rx - 10, mid + 16), (rx + 16, mid)], fill=WHITE)
+    # right: after
+    d.rounded_rectangle([rx + 50, y + 32, rx + 150, y + 82], radius=25, fill=BLUE)
+    d.text((rx + 100, y + 57), "이후", font=lab, fill=WHITE, anchor="mm")
     aw = tlen(d, atxt, af, -2)
-    ty = ay + 140
-    d.rectangle([M + 40, ty + af.size * 0.98, M + 56 + aw, ty + af.size * 1.1], fill=YEL)
-    dtext(d, M + 48, ty, atxt, af, BLUE_TEXT, tr=-2)
+    ty = y + 104
+    d.rectangle([rx + 46, ty + af.size * 0.98, rx + 62 + aw, ty + af.size * 1.1], fill=YEL)
+    dtext(d, rx + 54, ty, atxt, af, BLUE_TEXT, tr=-2)
     fill_mascot(img, y + bh, page)
     caption_bar(d, F, caption, page, total)
     img.save(path, "JPEG", quality=92)
