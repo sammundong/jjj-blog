@@ -94,11 +94,11 @@ CAUTION_PATTERNS = {
     "매칭": r"매칭",
 }
 
-CATEGORIES = ["제도 변경", "이번 주 사건", "계약서·서류", "현장 꿀팁", "경남 현장 동향"]
+CATEGORIES = ["제도 변경", "이번 주 사건", "계약서·서류", "현장 꿀팁", "부울경 현장 동향", "경남 현장 동향"]
 
 LANDING_URL = "https://www.3jik.com/landing/jik"
 SLOGAN = "건설 인력 직접 찾고, 직접 보고, 직접 뽑고"
-REQUIRED_TAGS = ["#직직직", "#경남건설"]
+REQUIRED_TAGS = ["#직직직", "#부울경건설"]
 MAX_TAGS = 12
 TITLE_MAX = 28
 LEDGER_WINDOW_DAYS = 56
