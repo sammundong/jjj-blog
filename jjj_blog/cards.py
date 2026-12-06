@@ -402,6 +402,8 @@ def number_card(F: Fonts, cat: str, label: str, before: str, after: str, caption
     bf, btxt = fit_line(d, F, "bold", before, 84, 44, half - 100, -1)
     af, atxt = fit_line(d, F, "extrabold", after, 120, 56, half - 80, -2)
     bh = min(LIMIT - y, 112 + int(af.size * 1.3) + 40)
+    if 0 < LIMIT - y - bh < 190:  # too little room for the mascot: center the box instead of leaving a gap
+        y += (LIMIT - y - bh) // 2
     rx = M + half
     d.rounded_rectangle([M, y, W - M, y + bh], radius=30, fill=WHITE, outline=LINE, width=BOX)
     d.rounded_rectangle([rx, y, W - M, y + bh], radius=30, fill=BLUE_TINT)
