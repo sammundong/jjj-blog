@@ -1,8 +1,11 @@
 # 하는 일: output/ 폴더를 GitHub Pages 사이트로 올린다.
 #   → https://sammundong.github.io/jjj-blog/  (날짜별 복붙 페이지 목록)
 # 언제 돌아가나:
-#   1) 매주 일요일 "직직직 블로그 글 만들기" 또는 "이미지 다시 만들기"가 성공적으로 끝난 직후 (자동)
-#   2) 누가 output/ 안의 파일을 직접 고쳐서 push했을 때 (자동)
+#   1) "직직직 블로그 글 만들기" 또는 "이미지 다시 만들기"가 끝난 직후 (자동)
+#      - 3편 중 일부만 실패해도, 이미 저장된 글의 사진이 사이트에 올라가야 복붙할 때 사진이 빠지지 않는다.
+#        그래서 '취소'된 경우만 빼고 배포한다.
+#      - 봇(github-actions)이 올린 커밋은 push 트리거를 일으키지 않으므로, 이 workflow_run이 유일한 자동 배포 경로다.
+#   2) 사람이 output/ 안의 파일을 직접 고쳐서 push했을 때 (자동)
 #   3) Actions 탭에서 수동 실행할 때
 name: 블로그 복붙 페이지 배포
 
@@ -19,15 +22,15 @@ permissions:
   pages: write
   id-token: write
 
+# 배포 도중에 끊으면 사이트가 반쯤 바뀐 상태로 남을 수 있어, 앞 배포가 끝날 때까지 기다린다.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
-    # 글 생성이 실패했으면 배포하지 않고, 기본 브랜치에서만 배포한다.
     if: >-
-      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled')
       && github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     environment:
