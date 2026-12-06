@@ -47,6 +47,17 @@ def unique_dir(base: Path) -> Path:
     return base.parent / f"{base.name}-{n}"
 
 
+def _strip_marks(v):
+    """Text drawn on cards and webtoon panels: emphasis marks (**, ==, __) would show up literally."""
+    if isinstance(v, str):
+        return compose.plain(v)
+    if isinstance(v, list):
+        return [_strip_marks(x) for x in v]
+    if isinstance(v, dict):
+        return {k: _strip_marks(x) for k, x in v.items()}
+    return v
+
+
 def normalize(raw: dict) -> dict:
     d = dict(raw)
     d["skip"] = bool(d.get("skip"))
@@ -56,6 +67,10 @@ def normalize(raw: dict) -> dict:
         d[k] = [] if v is None else ([v] if isinstance(v, (str, dict)) else list(v))
     for k in ("topic", "title", "hook", "key_line", "closing", "skip_reason"):
         d[k] = str(d.get(k) or "").strip()
+    d["title"] = compose.plain(d["title"])
+    for k in ("card", "cards", "comic"):
+        if d.get(k) is not None:
+            d[k] = _strip_marks(d[k])
 
     def nl(s) -> str:
         return str(s or "").replace("\\n", "\n").strip()
