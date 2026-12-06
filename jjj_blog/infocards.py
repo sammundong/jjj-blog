@@ -135,6 +135,8 @@ def list_card(F: Fonts, c: dict, cat: str, page: int, total: int, path: Path, ic
 def compare_card(F: Fonts, c: dict, cat: str, page: int, total: int, path: Path) -> Path:
     rows = [r for r in (c.get("rows") or []) if isinstance(r, list) and len(r) >= 2][:5]
     labeled = any(len(r) >= 3 for r in rows)
+    if labeled:  # 라벨 없는 2칸 행은 라벨 칸을 비워 두어, 첫 값이 라벨과 왼쪽 칸에 두 번 그려지지 않게 한다
+        rows = [[""] + list(r) if len(r) == 2 else r for r in rows]
     img, d, y = _start(F, cat, c)
     x0, x1 = M, W - M
     lab_w = 210 if labeled else 0
