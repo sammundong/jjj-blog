@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import html
 import re
 from datetime import date
@@ -14,19 +15,22 @@ HEADINGS = {
     "이번 주 사건": ("📌 무슨 일이 있었나요", "🗓 우리 현장과는 어떤 관련이 있나요"),
     "계약서·서류": ("📌 어떤 서류인가요", "🗓 언제, 누가 챙겨야 하나요"),
     "현장 꿀팁": ("📌 핵심만 먼저", "🗓 언제, 누구에게 필요한가요"),
-    "경남 현장 동향": ("📌 무슨 소식인가요", "🗓 경남 현장에는 언제, 어떻게 닿나요"),
+    "부울경 현장 동향": ("📌 무슨 소식인가요", "🗓 부울경 현장에는 언제, 어떻게 닿나요"),
+    "경남 현장 동향": ("📌 무슨 소식인가요", "🗓 부울경 현장에는 언제, 어떻게 닿나요"),  # 예전 글 호환
 }
 CARD2 = {
     "제도 변경": ("무엇이 바뀌나", "달라지는 점"),
     "이번 주 사건": ("무슨 일이", "사건 요약"),
     "계약서·서류": ("어떤 서류", "꼭 챙길 점"),
     "현장 꿀팁": ("핵심 정리", "꼭 알아둘 점"),
-    "경남 현장 동향": ("경남 소식", "핵심 정리"),
+    "부울경 현장 동향": ("부울경 소식", "핵심 정리"),
+    "경남 현장 동향": ("부울경 소식", "핵심 정리"),  # 예전 글 호환
 }
 IMAGE_MARK = "[여기에 카드 이미지 올리기]"
 FOOTER = [
     "이 글은 AI로 초안을 쓰고 직직직 팀이 검수했습니다.",
-    f"경남 현장 구인구직은 직직직에서 무료로 올릴 수 있어요 → {config.LANDING_URL}",
+    "이 글은 일반 정보이며 법률 자문이 아닙니다. 내 현장에 맞는 판단은 고용노동부(국번 없이 1350)·건설근로자공제회(1666-1122)·안전보건공단에 확인해 주세요.",
+    f"부울경 건설 일자리 정보, 직직직에서 무료로 확인하고 올려 보세요 → {config.LANDING_URL}",
     "이웃추가 해 두시면 바뀌는 제도를 월·수·금에 정리해 드려요.",
 ]
 
@@ -89,7 +93,8 @@ BLUE_TEXT, HIGHLIGHT, KEY_BG = "#2558E6", "#FFF176", "#FFE58A"
 
 def plain(s) -> str:
     """Body text without emphasis marks (post.txt, alt text)."""
-    return MARK_RE.sub(lambda m: m.group(1) or m.group(2) or m.group(3), str(s or ""))
+    out = MARK_RE.sub(lambda m: m.group(1) or m.group(2) or m.group(3), str(s or ""))
+    return out.replace("**", "").replace("==", "")  # 짝이 안 맞아 남은 기호도 지운다
 
 
 def fmt(s, auto: bool = True) -> str:
@@ -162,7 +167,7 @@ def _place_images(data: dict, images: list) -> tuple[list, dict, list]:
     for img, t, cap in zip(middle, card_types(data) + ["points"] * len(middle), caps):
         by.setdefault(CARD_ANCHOR.get(t, "what"), []).append((img, cap))
     cover_cap = str((data.get("card") or {}).get("caption1") or "")
-    return [(images[0], cover_cap)], by, [(images[-1], "")]
+    return [(images[0], cover_cap)], by, [(images[-1], "출처와 직직직 안내")]
 
 
 def _blocks(data: dict, today: date, images: list | None = None) -> list[tuple[str, object]]:
@@ -260,7 +265,9 @@ def image_url(p: Path) -> str:
     except Exception:
         is_output = False
     if is_output:
-        return f"{PAGES_URL}/{p.parent.name}/{p.name}"
+        # 같은 파일명을 다시 그려도 캐시된 옛 사진이 붙지 않도록 내용 해시를 붙인다.
+        v = hashlib.md5(p.read_bytes()).hexdigest()[:8]
+        return f"{PAGES_URL}/{p.parent.name}/{p.name}?v={v}"
     return "data:image/jpeg;base64," + base64.b64encode(p.read_bytes()).decode("ascii")
 
 
@@ -318,9 +325,11 @@ def _body_html(data: dict, today: date, images: list[Path]) -> str:
             items = []
             for s in v:
                 meta = ", ".join(x for x in (s.get("license"), s.get("year")) if x)
-                url = e(s.get("url", ""))
+                raw_url = str(s.get("url", "") or "").strip()
+                url = e(raw_url)
+                link = f'<a href="{url}">{url}</a>' if raw_url.startswith(("https://", "http://")) else url
                 items.append(f'<li>{e(s.get("org", ""))}, 「{e(s.get("title", ""))}」{f" ({e(meta)})" if meta else ""}<br>'
-                             f'<a href="{url}">{url}</a></li>')
+                             f'{link}</li>')
             parts.append("<ul>" + "".join(items) + "</ul>")
         elif kind == "closing":
             parts.append(f'<p><b>{fmt(v, auto=False)}</b></p>')
