@@ -69,42 +69,96 @@ def _source_line(s: dict) -> str:
 
 WEBTOON_HEADINGS = ("📌 웹툰 보고 정리하기", "🗓 우리 현장에서는")
 
+# Where each info card goes in a newsletter post, so pictures sit next to the paragraph they explain
+# instead of piling up at the top. Missing sections fall back to the nearest earlier one.
+CARD_ANCHOR = {"points": "what", "stat": "when", "number": "when", "timeline": "when", "compare": "table",
+               "checklist": "todo", "qa": "faq", "summary": "recap"}
+ANCHORS = ("what", "when", "table", "todo", "faq", "recap")
 
-def _blocks(data: dict, today: date) -> list[tuple[str, object]]:
-    """The post as an ordered list of blocks, shared by the text and HTML versions."""
+
+def card_types(data: dict) -> list[str]:
+    """Info-card types in the order main.render draws them (between the cover and the source card)."""
+    info = [c.get("type") for c in (data.get("cards") or []) if isinstance(c, dict)]
+    if info:
+        return [str(t) for t in info]
+    c = data.get("card") or {}
+    return ["points"] + (["number"] if c.get("number") else []) + ["checklist"]
+
+
+def _place_images(data: dict, images: list) -> tuple[list, dict, list]:
+    """Split images into (top, by_anchor, end). Webtoons stay together at the top: they are read in order."""
+    if not images:
+        return [], {}, []
+    if data.get("format") == "webtoon" or len(images) < 3:
+        return list(images), {}, []
+    middle, by = list(images[1:-1]), {}
+    for img, t in zip(middle, card_types(data) + ["points"] * len(middle)):
+        by.setdefault(CARD_ANCHOR.get(t, "what"), []).append(img)
+    return [images[0]], by, [images[-1]]
+
+
+def _blocks(data: dict, today: date, images: list | None = None) -> list[tuple[str, object]]:
+    """The post as an ordered list of blocks, shared by the text and HTML versions.
+    ("img", x) blocks carry one picture each; with no pictures a single ("images", None) marker is kept."""
     webtoon = data.get("format") == "webtoon"
     h_what, h_when = WEBTOON_HEADINGS if webtoon else HEADINGS.get(data["category"], HEADINGS["현장 꿀팁"])
-    B: list[tuple[str, object]] = [("p", data["hook"]), ("images", None), ("h", h_what)]
-    B += [("p", p) for p in data["what"]]
+    top, by, end = _place_images(data, images or [])
+    present = {"what": True, "when": bool(data["when_who"]),
+               "table": bool((data.get("summary_table") or {}).get("rows")) or bool(data["key_line"]),
+               "todo": bool(data["todo"]), "faq": bool(data["faq"]), "recap": True}
+    pending: dict[str, list] = {}
+    carry: list = []
+    for a in ANCHORS:  # cards whose section is missing move to the nearest earlier section that exists
+        if present[a]:
+            pending[a] = carry + by.get(a, [])
+            carry = []
+        else:
+            carry += by.get(a, [])
+    if carry:
+        pending["recap"] = pending.get("recap", []) + carry
+
+    def pics(anchor: str) -> list[tuple[str, object]]:
+        return [("img", x) for x in pending.get(anchor, [])]
+
+    B: list[tuple[str, object]] = [("p", data["hook"])]
+    B += [("img", x) for x in top] if top else [("images", None)]
+    B.append(("h", h_what))
+    B += [("p", p) for p in data["what"]] + pics("what")
     if data["when_who"]:
         B.append(("h", h_when))
-        B += [("p", p) for p in data["when_who"]]
+        B += [("p", p) for p in data["when_who"]] + pics("when")
     t = data.get("summary_table") or {}
     if t.get("rows"):
         B += [("h", "🧾 " + (t.get("title") or "한눈에 보기")), ("table", t)]
     if data["key_line"]:
         B.append(("key", data["key_line"]))
+    B += pics("table")
     if data["todo"]:
-        B += [("h", "✅ 현장에서 할 일"), ("ol", data["todo"])]
+        B += [("h", "✅ 현장에서 할 일"), ("ol", data["todo"])] + pics("todo")
     if data.get("safety"):
         B += [("h", "⚠️ 현장에서 기억할 안전 포인트"), ("ul", data["safety"])]
     if data["faq"]:
-        B += [("h", "💬 자주 묻는 것"), ("faq", data["faq"])]
+        B += [("h", "💬 자주 묻는 것"), ("faq", data["faq"])] + pics("faq")
+    B += pics("recap")
     if data.get("next_teaser"):
         teaser = re.sub(r"^\s*다음\s*편\s*예고\s*[:：]\s*", "", data["next_teaser"])
         B += [("h", "👀 다음 편 예고"), ("p", teaser)]
     if data.get("comment_question"):
         B.append(("p", "💭 " + data["comment_question"]))
-    B += [("h", "📎 출처"), ("sources", data["sources"]), ("p", data["closing"]), ("footer", FOOTER),
-          ("p", " ".join(hashtags(data)))]
+    B += [("h", "📎 출처"), ("sources", data["sources"]), ("p", data["closing"]), ("footer", FOOTER)]
+    B += [("img", x) for x in end]
+    B.append(("p", " ".join(hashtags(data))))
     return [b for b in B if b[1] or b[0] == "images"]
 
 
 def compose_text(data: dict, today: date, n_images: int = 0) -> str:
+    names = [f"card_{i}.jpg" for i in range(1, n_images + 1)]
     L: list[str] = [full_title(data, today), ""]
-    for kind, v in _blocks(data, today):
+    for kind, v in _blocks(data, today, names):
         if kind == "images":
-            L += [IMAGE_MARK + (f" (card_1~card_{n_images}.jpg 순서대로)" if n_images else ""), ""]
+            L += [IMAGE_MARK, ""]
+        elif kind == "img":
+            L += [f"{IMAGE_MARK} {v}", ""]
         elif kind == "h":
             L.append(str(v))
         elif kind == "p":
@@ -135,9 +189,11 @@ def _img_tag(p: Path) -> str:
 def _body_html(data: dict, today: date, images: list[Path]) -> str:
     e = html.escape
     parts: list[str] = []
-    for kind, v in _blocks(data, today):
+    for kind, v in _blocks(data, today, images):
         if kind == "images":
-            parts += [_img_tag(p) for p in images] or [f'<p style="color:#999">{e(IMAGE_MARK)}</p>']
+            parts.append(f'<p style="color:#999">{e(IMAGE_MARK)}</p>')
+        elif kind == "img":
+            parts.append(_img_tag(v))
         elif kind == "h":
             parts.append(f"<h3>{e(str(v))}</h3>")
         elif kind == "p":
