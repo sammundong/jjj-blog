@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/home/runner/work/jjj-blog/jjj-blog/jjj_blog/main.py", line 283, in run_one
+    data, usage, notes = produce(today, recent, research.make_client(), written_on)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/jjj-blog/jjj-blog/jjj_blog/main.py", line 135, in produce
+    raw_data, u, _ = research.research_once(client, system, user)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/jjj-blog/jjj-blog/jjj_blog/research.py", line 113, in research_once
+    raise ResearchError("답변이 길어 중간에 끊겼습니다. config.py의 MAX_TOKENS를 늘리세요.")
+jjj_blog.research.ResearchError: 답변이 길어 중간에 끊겼습니다. config.py의 MAX_TOKENS를 늘리세요.
