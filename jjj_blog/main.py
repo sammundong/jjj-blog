@@ -198,7 +198,7 @@ def render(data: dict, run_dir: Path, today: date | None = None) -> tuple[list[P
                          "after": n["after"], "caption": str(n.get("caption") or "숫자로 한눈에")})
         info.append({"type": "checklist", "title": c["todo_title"], "items": c["todo_points"],
                      "caption": c["caption3"] or "순서대로만 하면 됩니다"})
-    kicker = f"부울경 건설현장 · {today.strftime('%Y.%m.%d')}" if today else "부울경 건설현장"
+    kicker = "부울경 건설현장"  # no date on the cover: posts go up in their own order, not on the day they were made
     total = len(info) + 2
     seq = [cards.card(F, data["category"], c["title"], [], c["caption1"] or "이번 달 현장에서 꼭 확인하세요",
                       1, total, run_dir / "card_1.jpg", kicker=kicker)]
@@ -342,7 +342,7 @@ table{{border-collapse:collapse;width:100%}}td{{border-bottom:1px solid #eee;pad
 def rerender(folder: Path) -> int:
     data = normalize(json.loads((folder / "raw.json").read_text(encoding="utf-8")))
     today = date.fromisoformat(folder.name[:10])
-    images, _ = write_outputs(data, today, folder, publish_label(today))
+    images, _ = write_outputs(data, today, folder, "")
     print(f"[완료] 이미지 {len(images)}장과 post.html을 다시 만들었습니다: {folder}")
     update_index(folder.parent)
     return 0
@@ -389,7 +389,7 @@ def main(argv: list[str] | None = None) -> int:
             st = first.split(" ", 1)[-1].strip()
             rows.append((d, st, folder, json.loads((folder / "raw.json").read_text(encoding="utf-8")).get("title", "")))
             continue
-        status, folder, title = run_one(d, args, written_on=today, publish_at=publish_label(d))
+        status, folder, title = run_one(d, args, written_on=today, publish_at="")
         rows.append((d, status, folder, title))
     page = write_week_page(out_root, week_dates(today)[0], rows)
     print(f"[주간 완료] {page}")
