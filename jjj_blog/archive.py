@@ -1,17 +1,17 @@
-"""Date-by-date content archive page: output/index.html.
+"""Content archive page in posting order: output/index.html.
 
-Scans every output/YYYY-MM-DD[-n]/ folder and builds one page that lists all posts by month and week,
-with a month calendar, status/format/category filters, search, and a "네이버 예약 완료" checkbox
-(remembered in the browser). Rebuilt automatically after every run; also: python -m jjj_blog --index
+Scans every output/YYYY-MM-DD[-n]/ folder and builds one page that lists all posts by their number in the
+posting order (1번째, 2번째, ...), with status/format/category filters and search. The order, and which posts
+are already on Naver, come from output/order.txt, which people can edit. Rebuilt automatically after every run;
+also: python -m jjj_blog --index
 """
 from __future__ import annotations
 
-import calendar
 import html
 import json
 import re
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 
 from . import config
@@ -88,37 +88,56 @@ def _e(s) -> str:
     return html.escape(str(s), quote=True)
 
 
-def _week_label(monday: date) -> tuple[str, str]:
-    sunday = monday + timedelta(days=6)
-    return f"{monday.month}.{monday.day}(월) ~ {sunday.month}.{sunday.day}(일)", monday.isoformat()
+ORDER_FILE = "order.txt"
+ORDER_MARK = "---- 여기까지 네이버에 올림 ----"
+ORDER_HEADER = """# 글 순번표. 위에서부터 1번째, 2번째, ... 입니다.
+# '올림' 줄보다 위에 있는 글은 네이버에 올린 글이고, 아래에 있는 글은 올릴 차례를 기다리는 글입니다.
+# 글을 올리면 '올림' 줄을 그 글 아래로 내립니다. '올림' 줄 아래의 줄 순서를 바꾸면 올릴 차례가 바뀝니다.
+# 새로 만든 글은 프로그램이 맨 아래에 자동으로 붙입니다.
+# 한 줄에서 첫 단어(폴더 이름)만 읽습니다. 뒤의 제목은 사람이 보라고 적은 것입니다."""
 
 
-def _calendar(year: int, month: int, by_day: dict[date, list[dict]]) -> str:
-    rows = []
-    for week in calendar.Calendar(firstweekday=0).monthdatescalendar(year, month):
-        cells = []
-        for d in week:
-            cls = ["day"]
-            if d.month != month:
-                cls.append("out")
-            posts = by_day.get(d, [])
-            dots = "".join(f'<i class="dot {STATUS_STYLE.get(p["status"], ("", "fail"))[1]}"></i>' for p in posts)
-            if posts:
-                cls.append("has")
-                cells.append(f'<a class="{" ".join(cls)}" href="#post-{_e(posts[0]["folder"])}" data-date="{d.isoformat()}">'
-                             f'<span>{d.day}</span><b>{dots}</b></a>')
-            else:
-                cells.append(f'<span class="{" ".join(cls)}" data-date="{d.isoformat()}"><span>{d.day}</span></span>')
-        rows.append("".join(cells))
-    head = "".join(f"<em>{w}</em>" for w in WEEKDAYS)
-    return f'<div class="cal"><div class="cal-head">{head}</div>' + "".join(f'<div class="cal-row">{r}</div>' for r in rows) + "</div>"
+def load_order(out_root: Path, entries: list[dict]) -> None:
+    """Give each entry its number in the posting order (seq) and whether it is already on Naver (posted).
+
+    The order lives in output/order.txt so people can change it. Postable posts that are not listed yet
+    are added at the end, so a new post gets the next number by itself.
+    """
+    path = out_root / ORDER_FILE
+    by_folder = {e["folder"]: e for e in entries}
+    for e in entries:
+        e["seq"], e["posted"] = None, False
+    existed = path.exists()
+    lines = path.read_text(encoding="utf-8-sig").splitlines() if existed else []
+    listed: list[str] = []
+    marker = None
+    for line in lines:
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        if s.startswith("-"):  # the mark line: everything above it is already on Naver
+            if marker is None:
+                marker = len(listed)
+            continue
+        name = s.split()[0]
+        if name in by_folder and name not in listed:
+            listed.append(name)
+    new = [e for e in entries if e["status"] in POSTABLE and e["folder"] not in listed]
+    if new or not existed:
+        out = lines if existed else ORDER_HEADER.splitlines() + [ORDER_MARK]
+        out = out + [e["folder"] + "  " + " ".join(e["title"].split()) for e in new]
+        path.write_text("\n".join(out) + "\n", encoding="utf-8")
+    listed += [e["folder"] for e in new]
+    for i, name in enumerate(listed, 1):
+        by_folder[name]["seq"] = i
+        by_folder[name]["posted"] = i <= (marker or 0)
 
 
 def _entry(e: dict) -> str:
-    d = e["date"]
     emoji, cls = STATUS_STYLE.get(e["status"], ("❌", "fail"))
     fmt = "직직툰" if e["format"] == "webtoon" else "카드뉴스"
-    postable = e["status"] in POSTABLE
+    seq = e.get("seq")
+    state = "hold" if not seq else ("done" if e.get("posted") else "todo")
     thumb = (f'<a class="thumb" href="{_e(e["folder"])}/post.html" tabindex="-1"><img loading="lazy" src="{_e(e["thumb"])}" alt=""></a>'
              if e["thumb"] and e["has_post"] else '<div class="thumb empty">이미지 없음</div>')
     links = []
@@ -134,19 +153,33 @@ def _entry(e: dict) -> str:
         meta.append(f"출처 {e['sources']}개")
     if e["cost"]:
         meta.append(f"비용 {e['cost']}")
-    done = (f'<label class="done"><input type="checkbox" data-key="{_e(e["folder"])}"> 네이버 예약 완료</label>'
-            if postable else '<span class="noup">올리지 않는 글</span>')
-    search = " ".join([e["title"], e["topic"], e["category"], fmt, e["status"], d.isoformat()])
-    return f"""<article class="post st-{cls}" id="post-{_e(e['folder'])}" data-date="{d.isoformat()}" data-status="{cls}"
- data-postable="{int(postable)}" data-format="{e['format']}" data-category="{_e(e['category'])}" data-search="{_e(search.lower())}">
-  <div class="when"><b>{d.month}.{d.day:02d}</b><span>{WEEKDAYS[d.weekday()]}요일</span><small>{config.PUBLISH_TIME}</small><em class="dday"></em></div>
+    if state == "done":
+        when = f"<b>{seq}</b><span>번째</span><small>올린 글</small>"
+        mark = '<span class="done">✔ 네이버에 올림</span>'
+    elif state == "todo":
+        when = f"<b>{seq}</b><span>번째</span><small>올릴 차례</small>"
+        mark = '<span class="done">올릴 차례</span>'
+    else:
+        when = "<b>-</b><span>순번 없음</span>"
+        mark = '<span class="noup">올리지 않는 글</span>'
+    seq_text = f"{seq}번째" if seq else "순번 없음"
+    seq_attr = str(seq) if seq else ""
+    search = " ".join([e["title"], e["topic"], e["category"], fmt, e["status"], seq_text])
+    done_cls = " is-done" if state == "done" else ""
+    cat_tag = f'<span class="tag cat">{_e(e["category"])}</span>' if e["category"] else ""
+    topic = f'<p class="topic">{_e(e["topic"])}</p>' if e["topic"] and e["topic"] != e["title"] else ""
+    meta_text = " · ".join(meta)
+    links_html = "".join(links)
+    return f"""<article class="post st-{cls}{done_cls}" id="post-{_e(e['folder'])}" data-seq="{seq_attr}" data-state="{state}"
+ data-format="{e['format']}" data-category="{_e(e['category'])}" data-search="{_e(search.lower())}">
+  <div class="when">{when}</div>
   {thumb}
   <div class="body">
-    <div class="tags"><span class="tag {cls}">{emoji} {_e(e['status'])}</span><span class="tag fmt-{e['format']}">{fmt}</span>{f'<span class="tag cat">{_e(e["category"])}</span>' if e['category'] else ''}</div>
+    <div class="tags"><span class="tag {cls}">{emoji} {_e(e['status'])}</span><span class="tag fmt-{e['format']}">{fmt}</span>{cat_tag}</div>
     <h3>{_e(e['title'])}</h3>
-    {f'<p class="topic">{_e(e["topic"])}</p>' if e['topic'] and e['topic'] != e['title'] else ''}
-    <div class="meta">{' · '.join(meta)}</div>
-    <div class="actions">{''.join(links)}{done}</div>
+    {topic}
+    <div class="meta">{meta_text}</div>
+    <div class="actions">{links_html}{mark}</div>
   </div>
 </article>"""
 
@@ -155,48 +188,33 @@ def build(out_root: Path | None = None) -> Path:
     out_root = out_root or config.OUTPUT_DIR
     out_root.mkdir(parents=True, exist_ok=True)
     entries = collect(out_root)
-    by_day: dict[date, list[dict]] = defaultdict(list)
-    for e in entries:
-        by_day[e["date"]].append(e)
-
-    months: dict[tuple[int, int], dict[date, list[dict]]] = defaultdict(lambda: defaultdict(list))
-    for e in entries:  # a week belongs to the month of its Thursday, so it is never split in two
-        monday = e["date"] - timedelta(days=e["date"].weekday())
-        thu = monday + timedelta(days=3)
-        months[(thu.year, thu.month)][monday].append(e)
-
-    weeks = {p.name[5:15] for p in out_root.glob("week_*.html")}
+    load_order(out_root, entries)
+    queue = sorted((e for e in entries if e["seq"] and not e["posted"]), key=lambda e: e["seq"])
+    posted = sorted((e for e in entries if e["seq"] and e["posted"]), key=lambda e: e["seq"], reverse=True)
+    hold = sorted((e for e in entries if not e["seq"]), key=lambda e: e["folder"], reverse=True)
+    groups = [("queue", "올릴 차례", queue), ("posted", "올린 글", posted), ("hold", "순번 없는 글", hold)]
     sections = []
-    for (y, mo) in sorted(months, reverse=True):
-        wk_html = []
-        for monday in sorted(months[(y, mo)], reverse=True):
-            label, mon_iso = _week_label(monday)
-            week_link = (f'<a class="weeklink" href="week_{mon_iso}.html">주간 예약표</a>'
-                         if mon_iso in weeks else "")
-            items = sorted(months[(y, mo)][monday], key=lambda e: (e["date"], e["folder"]))
-            posts = "".join(_entry(e) for e in items)
-            wk_html.append(f'<section class="week" data-monday="{mon_iso}"><h4><span>{label}</span>'
-                           f'<small class="wk-rel"></small><small>{len(items)}편</small>{week_link}</h4>{posts}</section>')
-        n = sum(len(v) for v in months[(y, mo)].values())
-        sections.append(f"""<section class="month" id="m-{y}-{mo:02d}">
-  <aside><h2>{y}년 {mo}월</h2><p class="count">{n}편</p>{_calendar(y, mo, by_day)}</aside>
-  <div class="weeks">{''.join(wk_html)}</div>
-</section>""")
+    nav = []
+    for gid, label, items in groups:
+        if not items:
+            continue
+        posts = "".join(_entry(e) for e in items)
+        sections.append(f'<section class="group week" id="{gid}"><h4><span>{label}</span>'
+                        f'<small>{len(items)}편</small></h4>{posts}</section>')
+        nav.append(f'<a href="#{gid}">{label}</a>')
 
-    total = len(entries)
     cnt = defaultdict(int)
     for e in entries:
         cnt[e["status"]] += 1
     categories = sorted({e["category"] for e in entries if e["category"]})
     cat_opts = "".join(f'<option value="{_e(c)}">{_e(c)}</option>' for c in categories)
-    month_nav = "".join(f'<a href="#m-{y}-{mo:02d}">{y % 100}.{mo:02d}</a>' for (y, mo) in sorted(months, reverse=True))
     body = "".join(sections) if sections else '<p class="none">아직 만들어진 글이 없습니다.</p>'
 
     page = out_root / "index.html"
     page.write_text(PAGE.format(
-        total=total, ok=cnt["준비됨"], check=cnt["확인 필요"],
+        total=len(entries), ok=cnt["준비됨"], check=cnt["확인 필요"],
         hold=cnt["중복 의심"] + cnt["게시 금지"] + cnt["주제 없음"] + cnt["실패"],
-        postable=cnt["준비됨"] + cnt["확인 필요"], cat_opts=cat_opts, month_nav=month_nav, body=body,
+        postable=len(queue), done=len(posted), cat_opts=cat_opts, month_nav="".join(nav), body=body,
         updated=date.today().isoformat(),
     ), encoding="utf-8")
     return page
@@ -204,7 +222,7 @@ def build(out_root: Path | None = None) -> Path:
 
 PAGE = """<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>직직직 블로그 · 날짜별 콘텐츠</title>
+<title>직직직 블로그 · 순번별 콘텐츠</title>
 <style>
 @font-face{{font-family:Pretendard;font-weight:400;src:url(../fonts/Pretendard-Regular.otf)}}
 @font-face{{font-family:Pretendard;font-weight:600;src:url(../fonts/Pretendard-SemiBold.otf)}}
@@ -292,59 +310,35 @@ footer{{padding:30px 0 50px;color:var(--sub);font-size:12px;text-align:center}}
 header.top{{position:static}}.wrap{{padding:0 12px}}.toolbar input[type=search]{{min-width:0;flex-basis:100%}}
 .chips,.monthnav{{max-width:100%;overflow-x:auto}}.chips button{{white-space:nowrap}}.stat{{padding:3px 9px}}
 .next{{flex-direction:column;align-items:flex-start;gap:6px}}.next a{{margin-left:0}}.post{{gap:10px;padding:12px}}}}
+.group{{margin-top:28px}}.group h4{{font-size:18px}}
 </style></head><body>
 <header class="top"><div class="wrap">
-  <div class="titlebar"><h1><span>직직직</span>블로그 날짜별 콘텐츠</h1>
-    <div class="stats"><span class="stat">전체<b>{total}</b></span><span class="stat">올릴 글<b>{postable}</b></span>
-    <span class="stat">예약 완료<b id="doneCount">0</b></span><span class="stat">✅ 준비됨<b>{ok}</b></span><span class="stat">⚠️ 확인<b>{check}</b></span><span class="stat">보류<b>{hold}</b></span></div></div>
+  <div class="titlebar"><h1><span>직직직</span>블로그 순번별 콘텐츠</h1>
+    <div class="stats"><span class="stat">전체<b>{total}</b></span><span class="stat">올릴 차례<b>{postable}</b></span>
+    <span class="stat">올린 글<b>{done}</b></span><span class="stat">✅ 준비됨<b>{ok}</b></span><span class="stat">⚠️ 확인<b>{check}</b></span><span class="stat">보류<b>{hold}</b></span></div></div>
   <div class="toolbar">
-    <input type="search" id="q" placeholder="제목·주제·날짜로 찾기 (예: 퇴직공제, 12-04)">
-    <div class="chips" data-filter="state"><button class="on" data-v="all">전체</button><button data-v="todo">예약 전</button><button data-v="done">예약 완료</button><button data-v="hold">보류</button></div>
+    <input type="search" id="q" placeholder="제목·주제·순번으로 찾기 (예: 퇴직공제, 5번째)">
+    <div class="chips" data-filter="state"><button class="on" data-v="all">전체</button><button data-v="todo">올릴 차례</button><button data-v="done">올린 글</button><button data-v="hold">보류</button></div>
     <div class="chips" data-filter="format"><button class="on" data-v="all">모든 형식</button><button data-v="newsletter">카드뉴스</button><button data-v="webtoon">직직툰</button></div>
     <select id="cat"><option value="">모든 분류</option>{cat_opts}</select>
     <nav class="monthnav">{month_nav}</nav>
   </div>
 </div></header>
 <main class="wrap">
-  <div class="next hidden" id="next"><span class="lbl">다음 발행</span><b id="nextTitle"></b><span id="nextWhen"></span><a id="nextLink" href="#">본문 열기</a></div>
+  <div class="next hidden" id="next"><span class="lbl">다음 차례</span><b id="nextTitle"></b><span id="nextWhen"></span><a id="nextLink" href="#">본문 열기</a></div>
   {body}
   <p class="none hidden" id="empty">조건에 맞는 글이 없습니다.</p>
 </main>
-<footer>프로그램이 글을 만들 때마다 자동으로 다시 만들어지는 페이지입니다 (마지막 생성 {updated}). '네이버 예약 완료' 체크는 이 브라우저에만 저장됩니다.</footer>
+<footer>프로그램이 글을 만들 때마다 자동으로 다시 만들어지는 페이지입니다 (마지막 생성 {updated}). 순번과 '올림' 표시는 output/order.txt에서 고칩니다.</footer>
 <script>
 (function(){{
-  var KEY='jjj-blog-done', done={{}};
-  try{{done=JSON.parse(localStorage.getItem(KEY)||'{{}}')}}catch(e){{}}
   var posts=[].slice.call(document.querySelectorAll('.post'));
-  var t=new Date(), today=new Date(t.getFullYear(),t.getMonth(),t.getDate());
-  function iso(d){{return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}}
-  var todayIso=iso(today);
-  [].forEach.call(document.querySelectorAll('.day:not(.out)[data-date="'+todayIso+'"]'),function(el){{el.classList.add('today')}});
-  var thisMon=new Date(today);thisMon.setDate(today.getDate()-((today.getDay()+6)%7));
-  [].forEach.call(document.querySelectorAll('.week'),function(w){{
-    var p=w.dataset.monday.split('-'),m=new Date(+p[0],p[1]-1,+p[2]),k=Math.round((m-thisMon)/6048e5),el=w.querySelector('.wk-rel');
-    el.textContent=k===0?'이번 주':k===1?'다음 주':k===-1?'지난주':'';if(k===0||k===1)el.className='wk-rel badge'}});
-  var next=null;
-  posts.forEach(function(p){{
-    var parts=p.dataset.date.split('-'), d=new Date(+parts[0],parts[1]-1,+parts[2]);
-    var diff=Math.round((d-today)/864e5), el=p.querySelector('.dday');
-    if(diff===0){{el.textContent='오늘';el.className='dday soon'}}
-    else if(diff>0){{el.textContent='D-'+diff;if(diff<=2)el.className='dday soon'}}
-    else{{el.textContent='지난 글';el.className='dday past'}}
-    var cb=p.querySelector('.done input');
-    if(cb){{cb.checked=!!done[cb.dataset.key];
-      cb.addEventListener('change',function(){{if(cb.checked)done[cb.dataset.key]=1;else delete done[cb.dataset.key];
-        localStorage.setItem(KEY,JSON.stringify(done));paint();apply()}});}}
-    if(diff>=0&&p.dataset.postable==='1'&&(!next||p.dataset.date<next.dataset.date))next=p;
-  }});
+  var next=document.querySelector('.post[data-state=todo]');
   if(next){{
     document.getElementById('next').classList.remove('hidden');
-    document.getElementById('nextTitle').textContent=next.querySelector('h3').textContent;
-    document.getElementById('nextWhen').textContent=next.dataset.date+' '+next.querySelector('.when small').textContent;
+    document.getElementById('nextTitle').textContent=next.dataset.seq+'번째 · '+next.querySelector('h3').textContent;
     var a=next.querySelector('.btn.primary');document.getElementById('nextLink').href=a?a.getAttribute('href'):'#'+next.id;
   }}
-  function paint(){{var n=0;posts.forEach(function(p){{var cb=p.querySelector('.done input');var on=cb&&cb.checked;p.classList.toggle('is-done',!!on);if(on)n++}});
-    document.getElementById('doneCount').textContent=n}}
   var f={{state:'all',format:'all'}};
   [].forEach.call(document.querySelectorAll('.chips'),function(g){{g.addEventListener('click',function(ev){{var b=ev.target.closest('button');if(!b)return;
     [].forEach.call(g.children,function(x){{x.classList.toggle('on',x===b)}});f[g.dataset.filter]=b.dataset.v;apply()}})}});
@@ -352,20 +346,17 @@ header.top{{position:static}}.wrap{{padding:0 12px}}.toolbar input[type=search]{
   function apply(){{
     var s=q.value.trim().toLowerCase(),c=cat.value,shown=0;
     posts.forEach(function(p){{
-      var cb=p.querySelector('.done input'),isDone=cb&&cb.checked,ok=true;
-      if(f.state==='todo')ok=p.dataset.postable==='1'&&!isDone;
-      if(f.state==='done')ok=!!isDone;
-      if(f.state==='hold')ok=p.dataset.postable!=='1';
+      var ok=true;
+      if(f.state!=='all')ok=p.dataset.state===f.state;
       if(ok&&f.format!=='all')ok=p.dataset.format===f.format;
       if(ok&&c)ok=p.dataset.category===c;
       if(ok&&s)ok=p.dataset.search.indexOf(s)>=0;
       p.classList.toggle('hidden',!ok);if(ok)shown++;
     }});
-    [].forEach.call(document.querySelectorAll('.week'),function(w){{w.classList.toggle('hidden',!w.querySelector('.post:not(.hidden)'))}});
-    [].forEach.call(document.querySelectorAll('.month'),function(m){{m.classList.toggle('hidden',!m.querySelector('.post:not(.hidden)'))}});
+    [].forEach.call(document.querySelectorAll('.group'),function(g){{g.classList.toggle('hidden',!g.querySelector('.post:not(.hidden)'))}});
     document.getElementById('empty').classList.toggle('hidden',shown>0);
   }}
-  paint();apply();
+  apply();
 }})();
 </script>
 </body></html>
