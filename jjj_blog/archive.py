@@ -94,43 +94,48 @@ ORDER_HEADER = """# 글 순번표. 위에서부터 1번째, 2번째, ... 입니�
 # '올림' 줄보다 위에 있는 글은 네이버에 올린 글이고, 아래에 있는 글은 올릴 차례를 기다리는 글입니다.
 # 글을 올리면 '올림' 줄을 그 글 아래로 내립니다. '올림' 줄 아래의 줄 순서를 바꾸면 올릴 차례가 바뀝니다.
 # 새로 만든 글은 프로그램이 맨 아래에 자동으로 붙입니다.
-# 한 줄에서 첫 단어(폴더 이름)만 읽습니다. 뒤의 제목은 사람이 보라고 적은 것입니다."""
+# 한 줄에 글 제목 하나를 그대로 적습니다. 글 제목을 고치면 이 줄도 같이 고칩니다."""
 
 
 def load_order(out_root: Path, entries: list[dict]) -> None:
     """Give each entry its number in the posting order (seq) and whether it is already on Naver (posted).
 
-    The order lives in output/order.txt so people can change it. Postable posts that are not listed yet
-    are added at the end, so a new post gets the next number by itself.
+    The order lives in output/order.txt so people can change it: one post title per line (a folder name also
+    works). Postable posts that are not listed yet are added at the end, so a new post gets the next number
+    by itself. A line that matches no post still keeps its number, so the numbers of other posts never move.
     """
     path = out_root / ORDER_FILE
     by_folder = {e["folder"]: e for e in entries}
+    by_title: dict[str, str] = {}
+    for e in sorted(entries, key=lambda x: x["status"] in POSTABLE):  # a postable post wins a shared title
+        by_title[" ".join(e["title"].split())] = e["folder"]
     for e in entries:
         e["seq"], e["posted"] = None, False
     existed = path.exists()
     lines = path.read_text(encoding="utf-8-sig").splitlines() if existed else []
-    listed: list[str] = []
+    slots: list = []  # one per line: the folder it points to, or None when it matches no post
     marker = None
     for line in lines:
-        s = line.strip()
+        s = " ".join(line.split())
         if not s or s.startswith("#"):
             continue
         if s.startswith("-"):  # the mark line: everything above it is already on Naver
             if marker is None:
-                marker = len(listed)
+                marker = len(slots)
             continue
-        name = s.split()[0]
-        if name in by_folder and name not in listed:
-            listed.append(name)
-    new = [e for e in entries if e["status"] in POSTABLE and e["folder"] not in listed]
+        first = s.split()[0]
+        folder = first if first in by_folder else by_title.get(s)
+        slots.append(folder if folder and folder not in slots else None)
+    new = [e for e in entries if e["status"] in POSTABLE and e["folder"] not in slots]
     if new or not existed:
         out = lines if existed else ORDER_HEADER.splitlines() + [ORDER_MARK]
-        out = out + [e["folder"] + "  " + " ".join(e["title"].split()) for e in new]
+        out = out + [" ".join(e["title"].split()) for e in new]
         path.write_text("\n".join(out) + "\n", encoding="utf-8")
-    listed += [e["folder"] for e in new]
-    for i, name in enumerate(listed, 1):
-        by_folder[name]["seq"] = i
-        by_folder[name]["posted"] = i <= (marker or 0)
+    slots += [e["folder"] for e in new]
+    for i, name in enumerate(slots, 1):
+        if name:
+            by_folder[name]["seq"] = i
+            by_folder[name]["posted"] = i <= (marker or 0)
 
 
 def _entry(e: dict) -> str:
@@ -329,7 +334,7 @@ header.top{{position:static}}.wrap{{padding:0 12px}}.toolbar input[type=search]{
   {body}
   <p class="none hidden" id="empty">조건에 맞는 글이 없습니다.</p>
 </main>
-<footer>프로그램이 글을 만들 때마다 자동으로 다시 만들어지는 페이지입니다 (마지막 생성 {updated}). 순번과 '올림' 표시는 output/order.txt에서 고칩니다.</footer>
+<footer>프로그램이 글을 만들 때마다 자동으로 다시 만들어지는 페이지입니다. 순번과 '올림' 표시는 output/order.txt에서 고칩니다.</footer>
 <script>
 (function(){{
   var posts=[].slice.call(document.querySelectorAll('.post'));
