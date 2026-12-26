@@ -200,10 +200,10 @@ def test_archive_index_page():
     assert 'data-seq="1"' in page and 'data-seq="2"' in page and 'data-seq="3"' not in page
     assert "제목 2026-12-02-2" in page and "올리지 않는 글" in page and 'data-state="done"' not in page
     order = root / archive.ORDER_FILE
-    listed = [x.split()[0] for x in order.read_text(encoding="utf-8").splitlines() if x[:1].isdigit()]
-    assert listed == ["2026-11-30", "2026-12-02-2"]
+    listed = [x for x in order.read_text(encoding="utf-8").splitlines() if x and x[0] not in "#-"]
+    assert listed == ["제목 2026-11-30", "제목 2026-12-02-2"]  # one post title per line, no folder names
     # a post above the mark line is already on Naver
-    order.write_text("2026-12-02-2\n" + archive.ORDER_MARK + "\n2026-11-30\n", encoding="utf-8")
+    order.write_text("제목 2026-12-02-2\n" + archive.ORDER_MARK + "\n제목 2026-11-30\n", encoding="utf-8")
     page = archive.build(root).read_text(encoding="utf-8")
     assert page.count('data-state="done"') == 1 and page.count('data-state="todo"') == 1
     assert 'id="post-2026-12-02-2" data-seq="1" data-state="done"' in page
