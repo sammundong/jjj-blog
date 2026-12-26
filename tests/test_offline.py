@@ -196,10 +196,17 @@ def test_archive_index_page():
     assert [e["folder"] for e in entries] == ["2026-11-30", "2026-12-02", "2026-12-02-2"]
     assert [e["status"] for e in entries] == ["준비됨", "게시 금지", "확인 필요"]
     page = archive.build(root).read_text(encoding="utf-8")
-    # 11.30(월)~12.6(일) is one week, shown once under December (the month of its Thursday)
-    assert "2026년 12월" in page and "2026년 11월" not in page and "제목 2026-12-02-2" in page
-    assert page.count('data-monday="2026-11-30"') == 1
-    assert 'data-key="2026-11-30"' in page and "올리지 않는 글" in page
+    # postable posts get the next number by themselves; the blocked one gets none
+    assert 'data-seq="1"' in page and 'data-seq="2"' in page and 'data-seq="3"' not in page
+    assert "제목 2026-12-02-2" in page and "올리지 않는 글" in page and 'data-state="done"' not in page
+    order = root / archive.ORDER_FILE
+    listed = [x.split()[0] for x in order.read_text(encoding="utf-8").splitlines() if x[:1].isdigit()]
+    assert listed == ["2026-11-30", "2026-12-02-2"]
+    # a post above the mark line is already on Naver
+    order.write_text("2026-12-02-2\n" + archive.ORDER_MARK + "\n2026-11-30\n", encoding="utf-8")
+    page = archive.build(root).read_text(encoding="utf-8")
+    assert page.count('data-state="done"') == 1 and page.count('data-state="todo"') == 1
+    assert 'id="post-2026-12-02-2" data-seq="1" data-state="done"' in page
 
 
 if __name__ == "__main__":
