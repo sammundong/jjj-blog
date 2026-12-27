@@ -4,8 +4,9 @@
 
 - 형식: 뉴스레터
 - 분류: 제도 변경
-- 주제: 건산법 시행령, 하도급 자진신고 항목 신설
-- 제목: 하도급 자진신고 규정 1월 시행, 뭐가 달라지나요? (28자, 28자 이내 권장)
+- 주제: 하도급 자진신고 기간 12.31까지, 처분 감경
+- 제목: 하도급 자진신고 12월 31일까지, 우리 현장은? (27자, 28자 이내 권장)
+- 수정: 2026-12-27에 원문과 대조해 글을 고침. 제목·숫자·출처는 고친 내용이고, 아래 자동 검사 결과는 고치기 전 것임
 
 ## 자동 검사
 
@@ -20,27 +21,36 @@
 
 | 숫자 | 의미 | 출처 | 1차 출처 |
 |---|---|---|---|
-| 2026.9.22 | 건설산업기본법 시행령 일부개정령 공포일 | https://www.law.go.kr/LSW/lsRvsDocListP.do?lsId=002115&chrClsCd=010202&lsRvsGubun=all | 예 |
-| 2027.1.23 | 개정 시행령 시행일(공포 후 4개월이 경과한 날) | https://www.law.go.kr/LSW/lsRvsDocListP.do?lsId=002115&chrClsCd=010202&lsRvsGubun=all | 예 |
-| 4개월 | 공포일부터 시행일까지의 기간 | https://www.law.go.kr/LSW/lsRvsDocListP.do?lsId=002115&chrClsCd=010202&lsRvsGubun=all | 예 |
+| 10월 12일~12월 31일 | 불법하도급 집중단속 및 자진신고 기간 | https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?lcmspage=1&id=95092484 | 예 |
+| 2분의 1 범위 | 자진신고·시정 시 행정처분 감경 계획 | https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?lcmspage=1&id=95092484 | 예 |
+| 2026년 9월 22일 | 시행령 일부개정령 공포일 | https://www.law.go.kr/LSW/lsRvsDocListP.do?lsId=002115&chrClsCd=010202&lsRvsGubun=all | 예 |
 | 제36698호 | 대통령령 번호 | https://www.law.go.kr/LSW/lsRvsDocListP.do?lsId=002115&chrClsCd=010202&lsRvsGubun=all | 예 |
 | 법 제25조제2항, 제29조제1항~제5항 | 자진신고 항목이 적용되는 하도급 제한 조항 | https://www.law.go.kr/LSW/lsRvsDocListP.do?lsId=002115&chrClsCd=010202&lsRvsGubun=all | 예 |
-| 별표 6 | 새 항목이 들어간 행정처분 기준표 | https://www.law.go.kr/LSW/lsRvsDocListP.do?lsId=002115&chrClsCd=010202&lsRvsGubun=all | 예 |
-| 시행령 제86조 | 처분 권한 관련 개정 조문 | https://www.law.go.kr/LSW/lsRvsDocListP.do?lsId=002115&chrClsCd=010202&lsRvsGubun=all | 예 |
+| 별표 6 | 새 항목이 들어간 행정처분 기준 | https://www.law.go.kr/LSW/lsRvsDocListP.do?lsId=002115&chrClsCd=010202&lsRvsGubun=all | 예 |
+| 2027년 1월 23일 | 개정 시행령 시행일(공포 후 4개월이 경과한 날) | https://www.law.go.kr/LSW/lsRvsDocListP.do?lsId=002115&chrClsCd=010202&lsRvsGubun=all | 예 |
+| 89곳 / 15개 현장 / 28건 | 경상권 민간 현장 점검 수, 적발 현장, 불법하도급 건수 | https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?lcmspage=1&id=95092674 | 예 |
+| 21건 | 무등록자에 대한 하도급 건수 | https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?lcmspage=1&id=95092674 | 예 |
+| 1년 이하, 30% 이하, 3년 이하, 3천만 원 이하 | 영업정지·과징금·징역·벌금 | https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?lcmspage=1&id=95092674 | 예 |
+| 1577-8221 | 공정건설지원센터 대표전화 | https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?lcmspage=1&id=95092500 | 예 |
+
 
 ## 출처
 
+- 국토교통부, 「10.12~12.31 「불법하도급 집중단속 및 자진신고 기간」 운영」 https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?lcmspage=1&id=95092484 (공공누리)
+- 국토교통부, 「공공에 이어 민간 건설현장까지... 불법하도급 단속·체불해소 전방위 확대」 https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?lcmspage=1&id=95092500 (공공누리)
+- 국토교통부, 「경상권 건설현장 불법하도급 28건 적발」 https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?lcmspage=1&id=95092674 (공공누리)
 - 국가법령정보센터(법제처), 「건설산업기본법 시행령 제정·개정문 [대통령령 제36698호, 2026.9.22., 일부개정]」 https://www.law.go.kr/LSW/lsRvsDocListP.do?lsId=002115&chrClsCd=010202&lsRvsGubun=all (법령)
+
 
 ## 버린 후보
 
 - 임금구분지급제 2027.1.1 시행: 12월 21일자 글로 이미 예약돼 있어 겹침
 - 전자카드 단말기 설치 의무화, 산안법 작업중지 범위 확대, 퇴직공제부금 인상, 한파 대책: 최근 8주 안에 이미 다룬 주제
 - 산안법 신고포상금 제도(2027.1.28 시행): 1차 출처 원문을 열지 못해 버림(검색 결과는 민간 블로그뿐)
-- 국토부 불법하도급 집중단속·자진신고 기간(10.12~12.31): 국토교통부 보도자료가 열리지 않아 날짜와 포상금 금액을 1차 출처로 확인하지 못함. 본문에는 쓰지 않고, 시행령 개정문에서 확인되는 내용만 사용
 - 경북 봉화군 동절기 공사 중지: 부울경이 아닌 지역이고 현장 할 일이 생기지 않음
 - 2027년 고용보험 가입 기준 변경: 시행령안이 확정되지 않았고 건설현장 직접 해당 여부도 불명확
 - 양주 건설현장 추락 사망사고 및 건설업 불황 기사: 부울경 현장에서 할 일이 생기는 소식이 아님
+
 
 ## 비용(추정)
 
