@@ -6,6 +6,7 @@
 - 분류: 계약서·서류
 - 주제: 기초안전보건교육 이수증, 사업주 의무와 4시간
 - 제목: 기초안전보건교육 이수증, 누가 챙겨야 할까요? (25자, 28자 이내 권장)
+- 수정: 2026-12-27에 원문과 대조해 글을 고침. 제목·숫자·출처는 고친 내용이고, 아래 자동 검사 결과는 고치기 전 것임
 
 ## 자동 검사
 
@@ -24,11 +25,15 @@
 | 제31조 | 건설업 기초안전보건교육 근거 조문(산업안전보건법) | https://www.law.go.kr/LSW/lsLinkProc.do?lsNm=%EC%82%B0%EC%97%85%EC%95%88%EC%A0%84%EB%B3%B4%EA%B1%B4%EB%B2%95&lsId=2044585&datClsCd=010102&joNo=003100000%5E00320000%5E003202000&mode=10&chrClsCd=010202&gubun=admRul | 예 |
 | 제33조 | 교육을 실시하는 안전보건교육기관 근거 조문 | https://www.law.go.kr/LSW/lsLinkProc.do?lsNm=%EC%82%B0%EC%97%85%EC%95%88%EC%A0%84%EB%B3%B4%EA%B1%B4%EB%B2%95&lsId=2044585&datClsCd=010102&joNo=003100000%5E00320000%5E003202000&mode=10&chrClsCd=010202&gubun=admRul | 예 |
 | 별표 4 | 교육과정별 교육시간을 정한 산업안전보건법 시행규칙 별표 | https://www.law.go.kr/LSW/flDownload.do?gubun=&flSeq=113157103&bylClsCd=110201 | 예 |
+| 2027년 1월 8일 | 외국인근로자 기초안전보건교육(제31조의2) 시행일(법률 제21853호, 2026.7.7. 공포 후 6개월) | https://www.law.go.kr/LSW/lsRvsDocListP.do?lsId=001766&chrClsCd=010202&lsRvsGubun=all | 예 |
+
 
 ## 출처
 
 - 국가법령정보센터, 「산업안전보건법 제31조(건설업 기초안전보건교육) [시행 2026.12.8.]」 https://www.law.go.kr/LSW/lsLinkProc.do?lsNm=%EC%82%B0%EC%97%85%EC%95%88%EC%A0%84%EB%B3%B4%EA%B1%B4%EB%B2%95&lsId=2044585&datClsCd=010102&joNo=003100000%5E00320000%5E003202000&mode=10&chrClsCd=010202&gubun=admRul (법령)
 - 국가법령정보센터, 「산업안전보건법 시행규칙 [별표 4] 안전보건교육 교육과정별 교육시간」 https://www.law.go.kr/LSW/flDownload.do?gubun=&flSeq=113157103&bylClsCd=110201 (법령)
+- 국가법령정보센터, 「산업안전보건법 제정·개정문 [법률 제21853호, 2026. 7. 7., 일부개정]」 https://www.law.go.kr/LSW/lsRvsDocListP.do?lsId=001766&chrClsCd=010202&lsRvsGubun=all (법령)
+
 
 ## 버린 후보
 
