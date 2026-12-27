@@ -13,3 +13,5 @@
 - 2026-12-25 | 준비됨 | 제도 변경 | 하도급 자진신고 규정 1월 시행, 뭐가 달라지나요? | 건산법 시행령, 하도급 자진신고 항목 신설 | https://www.law.go.kr/LSW/lsRvsDocListP.do?lsId=002115&chrClsCd=010202&lsRvsGubun=all
 - 2026-12-30 | 준비됨 | 계약서·서류 | 기초안전보건교육 이수증, 누가 챙겨야 할까요? | 기초안전보건교육 이수증, 사업주 의무와 4시간 | https://www.law.go.kr/LSW/lsLinkProc.do?lsNm=%EC%82%B0%EC%97%85%EC%95%88%EC%A0%84%EB%B3%B4%EA%B1%B4%EB%B2%95&lsId=2044585&datClsCd=010102&joNo=003100000%5E00320000%5E003202000&mode=10&chrClsCd=010202&gubun=admRul https://www.law.go.kr/LSW/flDownload.do?gubun=&flSeq=113157103&bylClsCd=110201
 - 2027-01-01 | 준비됨 | 제도 변경 | 위험성평가 근로자 참여, 법에 뭐라고 나와요? | 위험성평가 근로자 참여·알림·기록 | https://law.go.kr/lsLinkCommonInfo.do?ancYnChk=&chrClsCd=010202&lsJoLnkSeq=1019429297
+- 2027-01-04 | 준비됨 | 현장 꿀팁 | TBM 작업 전 안전점검회의, 무슨 말을 할까? | 작업 전 안전점검회의(TBM)에서 나눌 이야기와 3단계 | https://www.moel.go.kr/news/enews/report/enewsView.do?news_seq=14837
+- 2027-01-06 | 확인 필요 | 계약서·서류 | 일용근로소득 신고, 15일과 말일 중 언제일까? | 일용근로소득 지급명세서와 근로내용 확인신고 기한 | https://www.law.go.kr/법령/소득세법
